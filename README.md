@@ -8,7 +8,7 @@ declaration.
 
 ```toml
 [dependencies]
-sdl = { git = "https://github.com/dazzle-lang/sdl2", version = "0.1.0" }
+sdl = { git = "https://github.com/dazzle-lang/sdl2", version = "0.2.0" }
 std = { open = true }
 ```
 
@@ -89,6 +89,12 @@ reviewed since, against SDL 2.32's source, and is safe to call. Nothing is left 
   `.{ .VIDEO, .AUDIO }` and `buttons.has(.LEFT)`. A key's `Keycode` is a struct, since SDL
   gives any Unicode character one: `sdl::Keycode::ESCAPE`, `key.name()`.
   `sdl::PIXELFORMAT_RGBA32` and the other byte-order formats are constants.
+- **A point is `std`'s vector**: `SDL_FPoint` is a `Vec2` and `SDL_Point` a `Vec2i`, so a
+  program has one vector type beside ImGui's binding and any other. A rectangle, which
+  `std` has no type for, is the binding's own, `sdl::Rect` and `sdl::FRect`, with
+  `contains`, `intersect` and `united`. Points, rectangles and `Vertex` are laid out as
+  SDL's, so a slice of them goes to SDL as it is: `renderer.draw_lines(&points)` copies
+  nothing.
 - **A pointer and a count are a slice**, and what SDL returns in a list it allocated is a
   `List`, copied and freed: `sdl::get_preferred_locales()`.
   Text SDL returns is a `String`, or `const &str` where SDL keeps it for the program's life,

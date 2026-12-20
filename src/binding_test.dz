@@ -6,21 +6,21 @@
 fn rectangles_meet_and_join() {
     let a = Rect{ x: 0, y: 0, w: 10, h: 10 }
     let b = Rect{ x: 5, y: 5, w: 10, h: 10 }
-    assert(a.contains(Point{ x: 9, y: 9 }) && !a.contains(Point{ x: 10, y: 0 }))
+    assert(a.contains(Vec2i{ x: 9, y: 9 }) && !a.contains(Vec2i{ x: 10, y: 0 }))
     assert(a.has_intersection(b) && !a.has_intersection(Rect{ x: 20, y: 0, w: 1, h: 1 }))
     assert((a.intersect(b) or panic!("apart")) == Rect{ x: 5, y: 5, w: 5, h: 5 })
     assert(a.intersect(Rect{ x: 20, y: 0, w: 1, h: 1 }) == none)
     assert(a.united(b) == Rect{ x: 0, y: 0, w: 15, h: 15 })
     assert(Rect{ x: 0, y: 0, w: 0, h: 3 }.is_empty())
-    let points: [3]Point = [Point{ x: 1, y: 2 }, Point{ x: 4, y: -1 }, Point{ x: 3, y: 3 }]
+    let points: [3]Vec2i = [Vec2i{ x: 1, y: 2 }, Vec2i{ x: 4, y: -1 }, Vec2i{ x: 3, y: 3 }]
     assert((Rect::enclose(&points, none) or panic!("none")) == Rect{ x: 1, y: -1, w: 4, h: 5 })
-    let empty: [0]Point = []
+    let empty: [0]Vec2i = []
     assert(Rect::enclose(&empty, none) == none)
-    let (p, q) = a.clip_line(Point{ x: -5, y: 5 }, Point{ x: 20, y: 5 }) or panic!("no line")
-    assert(p == Point{ x: 0, y: 5 } && q == Point{ x: 9, y: 5 })
-    assert(a.clip_line(Point{ x: -5, y: -5 }, Point{ x: -1, y: -1 }) == none)
+    let (p, q) = a.clip_line(Vec2i{ x: -5, y: 5 }, Vec2i{ x: 20, y: 5 }) or panic!("no line")
+    assert(p == Vec2i{ x: 0, y: 5 } && q == Vec2i{ x: 9, y: 5 })
+    assert(a.clip_line(Vec2i{ x: -5, y: -5 }, Vec2i{ x: -1, y: -1 }) == none)
     let f = FRect{ x: 0, y: 0, w: 1, h: 1 }
-    assert(f.contains(FPoint{ x: 0.5, y: 0.5 }) && f.intersect(FRect{ x: 2, y: 2, w: 1, h: 1 }) == none)
+    assert(f.contains(Vec2{ x: 0.5, y: 0.5 }) && f.intersect(FRect{ x: 2, y: 2, w: 1, h: 1 }) == none)
 }
 
 #[test]
@@ -38,7 +38,7 @@ fn surfaces_fill_blit_and_convert() {
     assert(s.rgba(blue) == Color{ r: 0, g: 0, b: 255 })
 
     let mut d = Surface::create(8, 8, PIXELFORMAT_RGBA32) or panic!("{}", get_error())
-    let at = s.blit(Rect{ x: 2, y: 0, w: 2, h: 2 }, &mut d, Point{ x: 7, y: 7 }) or panic!("{}", get_error())
+    let at = s.blit(Rect{ x: 2, y: 0, w: 2, h: 2 }, &mut d, Vec2i{ x: 7, y: 7 }) or panic!("{}", get_error())
     // Clipped to the destination: one pixel of the two by two lands.
     assert(at == Rect{ x: 7, y: 7, w: 1, h: 1 })
     let row = (7 * d.pitch() + 7 * 4) as usize
@@ -253,4 +253,48 @@ fn sdl_says_what_it_is() {
     assert(v.major == 2 && v.minor == 32)
     assert(get_platform().len() > 0)
     assert(get_cpu_count() > 0)
+}
+
+/// What the binding hands SDL a slice of is laid out as SDL's, so the slice goes to SDL as it
+/// is, with no copy (spec §15.2): `std`'s vectors, the rectangles and `Vertex`, each read
+/// back through the pointer SDL is given, field for field.
+#[test]
+fn layouts_are_sdl_s() {
+    assert(sizeof(Vec2) == sizeof(native::SDL_FPoint) && alignof(Vec2) == alignof(native::SDL_FPoint))
+    assert(sizeof(Vec2i) == sizeof(native::SDL_Point) && alignof(Vec2i) == alignof(native::SDL_Point))
+    assert(sizeof(Rect) == sizeof(native::SDL_Rect) && sizeof(FRect) == sizeof(native::SDL_FRect))
+    assert(sizeof(Vertex) == sizeof(native::SDL_Vertex) && alignof(Vertex) == alignof(native::SDL_Vertex))
+    let ps: [2]Vec2i = [Vec2i{ x: 1, y: 2 }, Vec2i{ x: 3, y: 4 }]
+    let p = second_point(&ps)
+    assert(p.x == 3 && p.y == 4)
+    let rs: [2]FRect = [FRect{ x: 0, y: 0, w: 0, h: 0 }, FRect{ x: 1.5, y: 2.5, w: 3.5, h: 4.5 }]
+    let r = second_frect(&rs)
+    assert(r.x == 1.5 && r.y == 2.5 && r.w == 3.5 && r.h == 4.5)
+    let v = Vertex{
+        position: Vec2{ x: 1, y: 2 },
+        color: Color{ r: 3, g: 4, b: 5, a: 6 },
+        tex_coord: Vec2{ x: 7, y: 8 },
+    }
+    let vs: [2]Vertex = [v, v]
+    let c = second_vertex(&vs)
+    assert(c.position.x == 1 && c.position.y == 2 && c.tex_coord.x == 7 && c.tex_coord.y == 8)
+    assert(c.color.r == 3 && c.color.g == 4 && c.color.b == 5 && c.color.a == 6)
+}
+
+fn second_point(ps: &[]Vec2i) -> native::SDL_Point {
+    return unsafe {
+        points_ptr(ps)[1]
+    }
+}
+
+fn second_frect(rs: &[]FRect) -> native::SDL_FRect {
+    return unsafe {
+        frects_ptr(rs)[1]
+    }
+}
+
+fn second_vertex(vs: &[]Vertex) -> native::SDL_Vertex {
+    return unsafe {
+        (vs.ptr as ^native::SDL_Vertex)[1]
+    }
 }

@@ -1,37 +1,12 @@
 // Points and rectangles, in whole pixels and in floats, and SDL_rect.h's functions on them.
-// Each is the binding's own, laid out as SDL's, converted at each call.
+// A point is `std`'s vector (spec §15.2): `SDL_Point` is a `Vec2i` and `SDL_FPoint` a `Vec2`.
+// A rectangle is the binding's own, which `std` has no type for. Each is laid out as SDL's
+// (`layouts_are_sdl_s`), so a slice of them is handed to SDL as it is, and one value is
+// converted at the call.
 //
 // Not bound: `SDL_PointInRect`, `SDL_PointInFRect`, `SDL_RectEmpty`, `SDL_FRectEmpty`,
 // `SDL_RectEquals`, `SDL_FRectEquals`, `SDL_FRectEqualsEpsilon`: inline in SDL's header,
 // and written here in Dazzle as `contains`, `is_empty` and `==`.
-
-/// The structure that defines a point (integer)
-///
-/// The library's `SDL_Point`.
-pub struct Point {
-    pub x: i32
-    pub y: i32
-}
-
-impl Eq for Point {
-    fn eq(&self, rhs: &Point) -> bool {
-        return x == rhs.x && y == rhs.y
-    }
-}
-
-/// The structure that defines a point (floating point)
-///
-/// The library's `SDL_FPoint`.
-pub struct FPoint {
-    pub x: f32
-    pub y: f32
-}
-
-impl Eq for FPoint {
-    fn eq(&self, rhs: &FPoint) -> bool {
-        return x == rhs.x && y == rhs.y
-    }
-}
 
 /// A rectangle, with the origin at the upper left (integer).
 ///
@@ -44,7 +19,7 @@ pub struct Rect {
 
     /// Whether `p` is inside: on its left or top edge, and short of its right and bottom,
     /// SDL's `SDL_PointInRect`.
-    pub fn contains(&self, p: Point) -> bool {
+    pub fn contains(&self, p: Vec2i) -> bool {
         return p.x >= x && p.x < x + w && p.y >= y && p.y < y + h
     }
 
@@ -96,15 +71,14 @@ pub struct Rect {
     /// The smallest rectangle holding every point of `points` that is inside `clip`, if
     /// there is a clip; `none` if no point is.
     #[main_thread]
-    pub fn enclose(points: &[]Point, clip: Rect?) -> Rect? {
-        let cs = points_to_c(points)
+    pub fn enclose(points: &[]Vec2i, clip: Rect?) -> Rect? {
         let mut out = native::SDL_Rect{ x: 0, y: 0, w: 0, h: 0 }
         let mut found = native::SDL_bool::SDL_FALSE
         if let c = clip {
             let cc = rect_to_c(c)
-            found = native::SDL_EnclosePoints(slice_ptr(&cs), cs.len() as i32, &cc, &mut out)
+            found = native::SDL_EnclosePoints(points_ptr(points), points.len as i32, &cc, &mut out)
         } else {
-            found = native::SDL_EnclosePoints(slice_ptr(&cs), cs.len() as i32, null, &mut out)
+            found = native::SDL_EnclosePoints(points_ptr(points), points.len as i32, null, &mut out)
         }
         if found == .SDL_FALSE {
             return none
@@ -117,7 +91,7 @@ pub struct Rect {
     /// The library's `SDL_IntersectRectAndLine`: `SDL_bool SDL_IntersectRectAndLine(const SDL_Rect *rect, int *X1, int *Y1, int *X2, int *Y2)`.
     /// The part of the line from `a` to `b` inside the rectangle, or `none` if it misses it.
     #[main_thread]
-    pub fn clip_line(&self, a: Point, b: Point) -> (Point, Point)? {
+    pub fn clip_line(&self, a: Vec2i, b: Vec2i) -> (Vec2i, Vec2i)? {
         let c = rect_to_c(self)
         let mut x1 = a.x
         let mut y1 = a.y
@@ -126,7 +100,7 @@ pub struct Rect {
         if native::SDL_IntersectRectAndLine(&c, &mut x1, &mut y1, &mut x2, &mut y2) == .SDL_FALSE {
             return none
         }
-        return (Point{ x: x1, y: y1 }, Point{ x: x2, y: y2 })
+        return (Vec2i{ x: x1, y: y1 }, Vec2i{ x: x2, y: y2 })
     }
 }
 
@@ -147,7 +121,7 @@ pub struct FRect {
 
     /// Whether `p` is inside: on its left or top edge, and short of its right and bottom,
     /// SDL's `SDL_PointInFRect`.
-    pub fn contains(&self, p: FPoint) -> bool {
+    pub fn contains(&self, p: Vec2) -> bool {
         return p.x >= x && p.x < x + w && p.y >= y && p.y < y + h
     }
 
@@ -199,15 +173,14 @@ pub struct FRect {
     /// The smallest rectangle holding every point of `points` that is inside `clip`, if
     /// there is a clip; `none` if no point is.
     #[main_thread]
-    pub fn enclose(points: &[]FPoint, clip: FRect?) -> FRect? {
-        let cs = fpoints_to_c(points)
+    pub fn enclose(points: &[]Vec2, clip: FRect?) -> FRect? {
         let mut out = native::SDL_FRect{ x: 0, y: 0, w: 0, h: 0 }
         let mut found = native::SDL_bool::SDL_FALSE
         if let c = clip {
             let cc = frect_to_c(c)
-            found = native::SDL_EncloseFPoints(fslice_ptr(&cs), cs.len() as i32, &cc, &mut out)
+            found = native::SDL_EncloseFPoints(fpoints_ptr(points), points.len as i32, &cc, &mut out)
         } else {
-            found = native::SDL_EncloseFPoints(fslice_ptr(&cs), cs.len() as i32, null, &mut out)
+            found = native::SDL_EncloseFPoints(fpoints_ptr(points), points.len as i32, null, &mut out)
         }
         if found == .SDL_FALSE {
             return none
@@ -220,7 +193,7 @@ pub struct FRect {
     /// The library's `SDL_IntersectFRectAndLine`: `SDL_bool SDL_IntersectFRectAndLine(const SDL_FRect *rect, float *X1, float *Y1, float *X2, float *Y2)`.
     /// The part of the line from `a` to `b` inside the rectangle, or `none` if it misses it.
     #[main_thread]
-    pub fn clip_line(&self, a: FPoint, b: FPoint) -> (FPoint, FPoint)? {
+    pub fn clip_line(&self, a: Vec2, b: Vec2) -> (Vec2, Vec2)? {
         let c = frect_to_c(self)
         let mut x1 = a.x
         let mut y1 = a.y
@@ -229,7 +202,7 @@ pub struct FRect {
         if native::SDL_IntersectFRectAndLine(&c, &mut x1, &mut y1, &mut x2, &mut y2) == .SDL_FALSE {
             return none
         }
-        return (FPoint{ x: x1, y: y1 }, FPoint{ x: x2, y: y2 })
+        return (Vec2{ x: x1, y: y1 }, Vec2{ x: x2, y: y2 })
     }
 }
 
@@ -239,19 +212,19 @@ impl Eq for FRect {
     }
 }
 
-pub(module) fn point_to_c(v: Point) -> native::SDL_Point {
+pub(module) fn point_to_c(v: Vec2i) -> native::SDL_Point {
     return native::SDL_Point{ x: v.x, y: v.y }
 }
 
-pub(module) fn point_from_c(v: native::SDL_Point) -> Point {
-    return Point{ x: v.x, y: v.y }
+pub(module) fn point_from_c(v: native::SDL_Point) -> Vec2i {
+    return Vec2i{ x: v.x, y: v.y }
 }
 
-pub(module) fn fpoint_from_c(v: native::SDL_FPoint) -> FPoint {
-    return FPoint{ x: v.x, y: v.y }
+pub(module) fn fpoint_from_c(v: native::SDL_FPoint) -> Vec2 {
+    return Vec2{ x: v.x, y: v.y }
 }
 
-pub(module) fn fpoint_to_c(v: FPoint) -> native::SDL_FPoint {
+pub(module) fn fpoint_to_c(v: Vec2) -> native::SDL_FPoint {
     return native::SDL_FPoint{ x: v.x, y: v.y }
 }
 
@@ -271,48 +244,30 @@ pub(module) fn frect_from_c(v: native::SDL_FRect) -> FRect {
     return FRect{ x: v.x, y: v.y, w: v.w, h: v.h }
 }
 
-pub(module) fn points_to_c(ps: &[]Point) -> List<native::SDL_Point> {
-    let mut out = List<native::SDL_Point>()
-    for p in ps {
-        out.push(point_to_c(p))
-    }
-    return out
-}
-
-pub(module) fn fpoints_to_c(ps: &[]FPoint) -> List<native::SDL_FPoint> {
-    let mut out = List<native::SDL_FPoint>()
-    for p in ps {
-        out.push(fpoint_to_c(p))
-    }
-    return out
-}
-
-pub(module) fn rects_to_c(rs: &[]Rect) -> List<native::SDL_Rect> {
-    let mut out = List<native::SDL_Rect>()
-    for r in rs {
-        out.push(rect_to_c(r))
-    }
-    return out
-}
-
-pub(module) fn frects_to_c(rs: &[]FRect) -> List<native::SDL_FRect> {
-    let mut out = List<native::SDL_FRect>()
-    for r in rs {
-        out.push(frect_to_c(r))
-    }
-    return out
-}
-
-/// Where a list of C points starts, for C to read `len()` of them.
-pub(module) fn slice_ptr(ps: &List<native::SDL_Point>) -> ^native::SDL_Point in ps@items {
+/// `ps` as SDL's points, with no copy: a `Vec2i` is laid out as an `SDL_Point`.
+pub(module) fn points_ptr(ps: &[]Vec2i) -> ^native::SDL_Point in ps {
     return unsafe {
-        ps.as_slice().ptr
+        ps.ptr as ^native::SDL_Point
     }
 }
 
-/// Where a list of C points starts, for C to read `len()` of them.
-pub(module) fn fslice_ptr(ps: &List<native::SDL_FPoint>) -> ^native::SDL_FPoint in ps@items {
+/// `ps` as SDL's points, with no copy: a `Vec2` is laid out as an `SDL_FPoint`.
+pub(module) fn fpoints_ptr(ps: &[]Vec2) -> ^native::SDL_FPoint in ps {
     return unsafe {
-        ps.as_slice().ptr
+        ps.ptr as ^native::SDL_FPoint
+    }
+}
+
+/// `rs` as SDL's rectangles, with no copy: a `Rect` is laid out as an `SDL_Rect`.
+pub(module) fn rects_ptr(rs: &[]Rect) -> ^native::SDL_Rect in rs {
+    return unsafe {
+        rs.ptr as ^native::SDL_Rect
+    }
+}
+
+/// `rs` as SDL's rectangles, with no copy: an `FRect` is laid out as an `SDL_FRect`.
+pub(module) fn frects_ptr(rs: &[]FRect) -> ^native::SDL_FRect in rs {
+    return unsafe {
+        rs.ptr as ^native::SDL_FRect
     }
 }

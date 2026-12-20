@@ -59,18 +59,10 @@ pub struct RendererInfo {
 
 /// The library's `SDL_Vertex`: a corner of a triangle `Renderer::geometry` draws.
 pub struct Vertex {
-    pub position: FPoint
+    pub position: Vec2
     pub color:    Color
     /// Where on the texture, 0 to 1 across and down.
-    pub tex_coord: FPoint
-}
-
-pub(module) fn vertex_to_c(v: Vertex) -> native::SDL_Vertex {
-    return native::SDL_Vertex{
-        position: fpoint_to_c(v.position),
-        color: color_to_c(v.color),
-        tex_coord: fpoint_to_c(v.tex_coord),
-    }
+    pub tex_coord: Vec2
 }
 
 /// Get the number of 2D rendering drivers available for the current display.
@@ -357,8 +349,8 @@ pub struct Renderer {
     ///
     /// The library's `SDL_RenderWindowToLogical`: `void SDL_RenderWindowToLogical(SDL_Renderer *renderer, int windowX, int windowY, float *logicalX, float *logicalY)`.
     #[main_thread]
-    pub fn window_to_logical(&self, window_x: i32, window_y: i32) -> FPoint {
-        let mut p = FPoint{ x: 0, y: 0 }
+    pub fn window_to_logical(&self, window_x: i32, window_y: i32) -> Vec2 {
+        let mut p = Vec2{ x: 0, y: 0 }
         native::SDL_RenderWindowToLogical(m, window_x, window_y, &mut p.x, &mut p.y)
         return p
     }
@@ -367,8 +359,8 @@ pub struct Renderer {
     ///
     /// The library's `SDL_RenderLogicalToWindow`: `void SDL_RenderLogicalToWindow(SDL_Renderer *renderer, float logicalX, float logicalY, int *windowX, int *windowY)`.
     #[main_thread]
-    pub fn logical_to_window(&self, logical_x: f32, logical_y: f32) -> Point {
-        let mut p = Point{ x: 0, y: 0 }
+    pub fn logical_to_window(&self, logical_x: f32, logical_y: f32) -> Vec2i {
+        let mut p = Vec2i{ x: 0, y: 0 }
         native::SDL_RenderLogicalToWindow(m, logical_x, logical_y, &mut p.x, &mut p.y)
         return p
     }
@@ -439,9 +431,8 @@ pub struct Renderer {
     ///
     /// The library's `SDL_RenderDrawPointsF`: `int SDL_RenderDrawPointsF(SDL_Renderer *renderer, const SDL_FPoint *points, int count)`.
     #[main_thread]
-    pub fn draw_points(&self, points: &[]FPoint) {
-        let cs = fpoints_to_c(points)
-        native::SDL_RenderDrawPointsF(m, fslice_ptr(&cs), cs.len() as i32)
+    pub fn draw_points(&self, points: &[]Vec2) {
+        native::SDL_RenderDrawPointsF(m, fpoints_ptr(points), points.len as i32)
     }
 
     /// Draw a line on the current rendering target at subpixel precision.
@@ -457,9 +448,8 @@ pub struct Renderer {
     /// The library's `SDL_RenderDrawLinesF`: `int SDL_RenderDrawLinesF(SDL_Renderer *renderer, const SDL_FPoint *points, int count)`.
     /// From each point to the next.
     #[main_thread]
-    pub fn draw_lines(&self, points: &[]FPoint) {
-        let cs = fpoints_to_c(points)
-        native::SDL_RenderDrawLinesF(m, fslice_ptr(&cs), cs.len() as i32)
+    pub fn draw_lines(&self, points: &[]Vec2) {
+        native::SDL_RenderDrawLinesF(m, fpoints_ptr(points), points.len as i32)
     }
 
     /// Draw a rectangle on the current rendering target at subpixel precision.
@@ -477,10 +467,7 @@ pub struct Renderer {
     /// The library's `SDL_RenderDrawRectsF`: `int SDL_RenderDrawRectsF(SDL_Renderer *renderer, const SDL_FRect *rects, int count)`.
     #[main_thread]
     pub fn draw_rects(&self, rects: &[]FRect) {
-        let cs = frects_to_c(rects)
-        native::SDL_RenderDrawRectsF(m, unsafe {
-            cs.as_slice().ptr
-        }, cs.len() as i32)
+        native::SDL_RenderDrawRectsF(m, frects_ptr(rects), rects.len as i32)
     }
 
     /// Fill a rectangle on the current rendering target with the drawing color at
@@ -497,10 +484,7 @@ pub struct Renderer {
     /// The library's `SDL_RenderFillRectsF`: `int SDL_RenderFillRectsF(SDL_Renderer *renderer, const SDL_FRect *rects, int count)`.
     #[main_thread]
     pub fn fill_rects(&self, rects: &[]FRect) {
-        let cs = frects_to_c(rects)
-        native::SDL_RenderFillRectsF(m, unsafe {
-            cs.as_slice().ptr
-        }, cs.len() as i32)
+        native::SDL_RenderFillRectsF(m, frects_ptr(rects), rects.len as i32)
     }
 
     /// Copy a portion of the texture to the current rendering target at subpixel
@@ -538,7 +522,7 @@ pub struct Renderer {
         src: Rect?,
         dst: FRect?,
         angle: f64,
-        center: FPoint?,
+        center: Vec2?,
         flip: Flip
     ) {
         self.mine(texture)
@@ -576,17 +560,14 @@ pub struct Renderer {
                 panic!("index {} is past the {} vertices", i, vertices.len)
             }
         }
-        let mut cs = List<native::SDL_Vertex>()
-        for v in vertices {
-            cs.push(vertex_to_c(v))
+        // A `Vertex` is laid out as an `SDL_Vertex`, so SDL reads the slice as it is.
+        let vp = unsafe {
+            vertices.ptr as ^native::SDL_Vertex
         }
         let mut t: ^mut native::SDL_Texture = null
         if let &tex = texture {
             self.mine(tex)
             t = tex.m
-        }
-        let vp = unsafe {
-            cs.as_slice().ptr
         }
         let mut ip: ^i32 = null
         if indices.len > 0 {
@@ -594,7 +575,7 @@ pub struct Renderer {
                 indices.ptr
             }
         }
-        if native::SDL_RenderGeometry(m, t, vp, cs.len() as i32, ip, indices.len as i32) != 0 {
+        if native::SDL_RenderGeometry(m, t, vp, vertices.len as i32, ip, indices.len as i32) != 0 {
             return error("SDL_RenderGeometry: {}", get_error())
         }
     }

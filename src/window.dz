@@ -757,7 +757,7 @@ pub fn get_closest_display_mode(display_index: i32, mode: DisplayMode) -> Displa
 ///
 /// The library's `SDL_GetPointDisplayIndex`: `int SDL_GetPointDisplayIndex(const SDL_Point *point)`.
 #[main_thread]
-pub fn get_point_display_index(point: Point) !-> i32 {
+pub fn get_point_display_index(point: Vec2i) !-> i32 {
     let c = point_to_c(point)
     let i = native::SDL_GetPointDisplayIndex(&c)
     if i < 0 {

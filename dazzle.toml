@@ -1,11 +1,11 @@
 [module]
 name    = "sdl2"
-version = "0.1.0"
+version = "0.2.0"
 sources = ["src/**/*.dz"]
 
 # SDL 2.32's binding (spec §15.2), first written by `dz bind` from the header (D-0173).
 # Programs depend on it, `sdl = { git = "https://github.com/dazzle-lang/sdl2", version =
-# "0.1.0" }`, and call `sdl::Window::create`; SDL itself is the private dependency `native`,
+# "0.2.0" }`, and call `sdl::Window::create`; SDL itself is the private dependency `native`,
 # reached only through this module. A program's own `dazzle.lock` pins the commits this
 # module and SDL are fetched at (spec §3.2).
 [dependencies]

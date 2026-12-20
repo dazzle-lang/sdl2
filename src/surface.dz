@@ -391,11 +391,7 @@ pub struct Surface {
     /// The library's `SDL_FillRects`: `int SDL_FillRects(SDL_Surface *dst, const SDL_Rect *rects, int count, unsigned int color)`.
     #[main_thread]
     pub fn fill_rects(&mut self, rects: &[]Rect, color: u32) !-> void {
-        let cs = rects_to_c(rects)
-        let p = unsafe {
-            cs.as_slice().ptr
-        }
-        if native::SDL_FillRects(m, p, cs.len() as i32, color) != 0 {
+        if native::SDL_FillRects(m, rects_ptr(rects), rects.len as i32, color) != 0 {
             return error("SDL_FillRects: {}", get_error())
         }
     }
@@ -407,7 +403,7 @@ pub struct Surface {
     /// if `none`, clipped to `dst`'s clip rectangle: SDL's `SDL_BlitSurface`. The rectangle
     /// of `dst` drawn.
     #[main_thread]
-    pub fn blit(&self, src_rect: Rect?, dst: &mut Surface, at: Point?) !-> Rect {
+    pub fn blit(&self, src_rect: Rect?, dst: &mut Surface, at: Vec2i?) !-> Rect {
         let mut out = native::SDL_Rect{ x: 0, y: 0, w: 0, h: 0 }
         if let p = at {
             out.x = p.x
