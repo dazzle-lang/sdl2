@@ -8,7 +8,7 @@ declaration.
 
 ```toml
 [dependencies]
-sdl = { git = "https://github.com/dazzle-lang/sdl2", version = "0.2.0" }
+sdl = { git = "https://github.com/dazzle-lang/sdl2", version = "0.2.1" }
 std = { open = true }
 ```
 

@@ -1,11 +1,11 @@
 [module]
 name    = "sdl2"
-version = "0.2.0"
+version = "0.2.1"
 sources = ["src/**/*.dz"]
 
 # SDL 2.32's binding (spec §15.2), first written by `dz bind` from the header (D-0173).
 # Programs depend on it, `sdl = { git = "https://github.com/dazzle-lang/sdl2", version =
-# "0.2.0" }`, and call `sdl::Window::create`; SDL itself is the private dependency `native`,
+# "0.2.1" }`, and call `sdl::Window::create`; SDL itself is the private dependency `native`,
 # reached only through this module. A program's own `dazzle.lock` pins the commits this
 # module and SDL are fetched at (spec §3.2).
 [dependencies]
@@ -21,11 +21,15 @@ output = "static-lib"
 defines = ["SDL_MAIN_HANDLED"]
 
 # SDL built by its own CMake, which `dz` runs with the compilers it uses itself and installs
-# into build/cmake/ (spec §15.1). SDL's tags are spelled `release-2.32.10`, which is no
-# `version`, so `rev` pins that tag's commit. `cmake = "."` is the fetched repository's root.
+# into build/cmake/ (spec §15.1). `rev` pins a commit of SDL's `release-2.32.x` branch, 7
+# past `release-2.32.10`: its "SDL_endian.h: don't add _m_prefetch hack for clang-cl if
+# available as a builtin" (libsdl-org/SDL#13952), with no release of its own yet. At
+# 2.32.10 a C++ source that includes SDL.h, as ImGui's SDL 2 backend does, did not compile
+# under a recent Clang on Windows, "definition of builtin function '_m_prefetch'".
+# `cmake = "."` is the fetched repository's root.
 [cpp.libs.sdl2]
 git     = "https://github.com/libsdl-org/SDL"
-rev     = "5d249570393f7a37e037abf22cd6012a4cc56a71"
+rev     = "dcc72b43ba83cd19ac36131eefc125b256676b6d"
 cmake   = "."
 options = { SDL_SHARED = false, SDL_STATIC = true, SDL_TEST = false, SDL2_DISABLE_SDL2MAIN = true, SDL2_DISABLE_INSTALL = false, SDL_CMAKE_DEBUG_POSTFIX = "" }
 import      = ["SDL.h"]
