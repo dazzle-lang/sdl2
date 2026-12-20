@@ -1,0 +1,215 @@
+// The binding over SDL, run with no screen, sound card or controller: rectangles, surfaces, a
+// software renderer on SDL's `dummy` video driver, and sound converted and loaded from memory.
+// `dz test`.
+
+#[test]
+fn rectangles_meet_and_join() {
+    let a = Rect{ x: 0, y: 0, w: 10, h: 10 }
+    let b = Rect{ x: 5, y: 5, w: 10, h: 10 }
+    assert(a.contains(Point{ x: 9, y: 9 }) && !a.contains(Point{ x: 10, y: 0 }))
+    assert(a.has_intersection(b) && !a.has_intersection(Rect{ x: 20, y: 0, w: 1, h: 1 }))
+    assert((a.intersect(b) or panic!("apart")) == Rect{ x: 5, y: 5, w: 5, h: 5 })
+    assert(a.intersect(Rect{ x: 20, y: 0, w: 1, h: 1 }) == none)
+    assert(a.united(b) == Rect{ x: 0, y: 0, w: 15, h: 15 })
+    assert(Rect{ x: 0, y: 0, w: 0, h: 3 }.is_empty())
+    let points: [3]Point = [Point{ x: 1, y: 2 }, Point{ x: 4, y: -1 }, Point{ x: 3, y: 3 }]
+    assert((Rect::enclose(&points, none) or panic!("none")) == Rect{ x: 1, y: -1, w: 4, h: 5 })
+    let empty: [0]Point = []
+    assert(Rect::enclose(&empty, none) == none)
+    let (p, q) = a.clip_line(Point{ x: -5, y: 5 }, Point{ x: 20, y: 5 }) or panic!("no line")
+    assert(p == Point{ x: 0, y: 5 } && q == Point{ x: 9, y: 5 })
+    assert(a.clip_line(Point{ x: -5, y: -5 }, Point{ x: -1, y: -1 }) == none)
+    let f = FRect{ x: 0, y: 0, w: 1, h: 1 }
+    assert(f.contains(FPoint{ x: 0.5, y: 0.5 }) && f.intersect(FRect{ x: 2, y: 2, w: 1, h: 1 }) == none)
+}
+
+#[test]
+fn surfaces_fill_blit_and_convert() {
+    let mut s = Surface::create(4, 4, PIXELFORMAT_RGBA32) or panic!("{}", get_error())
+    assert(s.w() == 4 && s.h() == 4 && s.pitch() >= 16)
+    let red = s.map_rgba(Color{ r: 255, g: 0, b: 0 })
+    s.fill_rect(none, red) or panic!("{}", get_error())
+    let blue = s.map_rgba(Color{ r: 0, g: 0, b: 255 })
+    s.fill_rect(Rect{ x: 2, y: 0, w: 2, h: 4 }, blue) or panic!("{}", get_error())
+    // RGBA32 is the bytes r, g, b, a in memory, on any machine.
+    let px = s.pixels()
+    assert(px[0] == 255 && px[1] == 0 && px[2] == 0 && px[3] == 255)
+    assert(px[8] == 0 && px[10] == 255)
+    assert(s.rgba(blue) == Color{ r: 0, g: 0, b: 255 })
+
+    let mut d = Surface::create(8, 8, PIXELFORMAT_RGBA32) or panic!("{}", get_error())
+    let at = s.blit(Rect{ x: 2, y: 0, w: 2, h: 2 }, &mut d, Point{ x: 7, y: 7 }) or panic!("{}", get_error())
+    // Clipped to the destination: one pixel of the two by two lands.
+    assert(at == Rect{ x: 7, y: 7, w: 1, h: 1 })
+    let row = (7 * d.pitch() + 7 * 4) as usize
+    assert(d.pixels()[row + 2] == 255)
+
+    let c = s.convert(.RGB24) or panic!("{}", get_error())
+    assert(c.w() == 4 && c.pixels()[0] == 255 && c.pixels()[2] == 0)
+    let copy = s.duplicate() or panic!("{}", get_error())
+    assert(copy.pixels()[8] == 0 && copy.pixels()[10] == 255)
+}
+
+#[test]
+fn surface_pixels_are_copied_in() {
+    let bytes: [8]u8 = [1, 2, 3, 4, 5, 6, 7, 8]
+    let s = Surface::from_pixels(2, 1, PIXELFORMAT_RGBA32, &bytes, 8) or panic!("{}", get_error())
+    assert(s.pixels()[4] == 5 && s.pixels()[7] == 8)
+}
+
+#[test]
+fn a_software_renderer_draws_on_the_dummy_driver() {
+    set_hint("SDL_VIDEODRIVER", "dummy")
+    init(.{ .VIDEO }) or panic!("{}", get_error())
+    {
+        let window = Window::create("test", 0, 0, 16, 16, .{ .HIDDEN }) or panic!("{}", get_error())
+        let r = Renderer::create(&window, .{ .SOFTWARE }) or panic!("{}", get_error())
+        let info = r.info() or panic!("{}", get_error())
+        assert(info.name.as_str() == "software")
+        let (w, h) = r.output_size() or panic!("{}", get_error())
+        assert(w == 16 && h == 16)
+
+        r.set_draw_color(Color{ r: 0, g: 255, b: 0 })
+        r.clear()
+        r.set_draw_color(Color{ r: 255, g: 0, b: 0 })
+        r.fill_rect(FRect{ x: 0, y: 0, w: 4, h: 4 })
+        let mut img = Surface::create(2, 2, PIXELFORMAT_RGBA32) or panic!("{}", get_error())
+        let blue = img.map_rgba(Color{ r: 0, g: 0, b: 255 })
+        img.fill_rect(none, blue) or panic!("{}", get_error())
+        let t = r.create_texture_from_surface(&img) or panic!("{}", get_error())
+        let (tw, th) = t.size()
+        assert(tw == 2 && th == 2)
+        r.copy(&t, none, FRect{ x: 8, y: 8, w: 8, h: 8 })
+
+        let mut px: [1024]u8
+        r.read_pixels(none, PIXELFORMAT_RGBA32, &mut px, 64) or panic!("{}", get_error())
+        // (0, 0) red, (5, 5) the green clear, (12, 12) the blue texture.
+        assert(px[0] == 255 && px[1] == 0)
+        let at = (5 * 64 + 5 * 4) as usize
+        assert(px[at] == 0 && px[at + 1] == 255)
+        let at2 = (12 * 64 + 12 * 4) as usize
+        assert(px[at2 + 2] == 255 && px[at2] == 0)
+        r.present()
+    }
+    quit()
+}
+
+#[test]
+fn handles_dropped_after_quit_are_left_to_sdl() {
+    set_hint("SDL_VIDEODRIVER", "dummy")
+    init(.{ .VIDEO }) or panic!("{}", get_error())
+    let window = Window::create("test", 0, 0, 8, 8, .{ .HIDDEN }) or panic!("{}", get_error())
+    let r = Renderer::create(&window, .{ .SOFTWARE }) or panic!("{}", get_error())
+    // SDL destroyed the window and renderer at `quit`; their drops, after it, do nothing.
+    quit()
+    let _ = r
+}
+
+#[test]
+fn an_audio_stream_converts_format_and_channels() {
+    let from = AudioSpec{ freq: 22050, format: .S16LSB, channels: 1 }
+    let to = AudioSpec{ freq: 22050, format: .F32LSB, channels: 2 }
+    let mut stream = AudioStream::create(from, to) or panic!("{}", get_error())
+    // Silence.
+    let input: [2000]u8
+    stream.put(&input) or panic!("{}", get_error())
+    stream.flush() or panic!("{}", get_error())
+    let ready = stream.available()
+    // A thousand samples, each now two channels of four bytes.
+    assert(ready == 8000)
+    let mut out: [20000]u8
+    let got = stream.get(&mut out) or panic!("{}", get_error())
+    assert(got == ready && stream.available() == 0)
+}
+
+#[test]
+fn a_wav_is_loaded_from_memory() {
+    // A WAV of 8000 Hz, mono, 16-bit samples, four of them.
+    let bytes: [52]u8 = [
+        82,
+        73,
+        70,
+        70,
+        44,
+        0,
+        0,
+        0,
+        87,
+        65,
+        86,
+        69,
+        102,
+        109,
+        116,
+        32,
+        16,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        64,
+        31,
+        0,
+        0,
+        128,
+        62,
+        0,
+        0,
+        2,
+        0,
+        16,
+        0,
+        100,
+        97,
+        116,
+        97,
+        8,
+        0,
+        0,
+        0,
+        1,
+        0,
+        2,
+        0,
+        3,
+        0,
+        4,
+        0,
+    ]
+    let wav = Wav::load_from_memory(&bytes) or panic!("{}", get_error())
+    let spec = wav.spec()
+    assert(spec.freq == 8000 && spec.channels == 1 && spec.format == .S16LSB)
+    assert(wav.data().len == 8 && wav.data()[2] == 2)
+    let not_wav: [4]u8 = [1, 2, 3, 4]
+    assert(!loads(&not_wav))
+}
+
+#[main_thread]
+fn loads(bytes: &[]u8) -> bool {
+    let _ = Wav::load_from_memory(bytes) or {
+        ignore
+        return false
+    }
+    return true
+}
+
+#[test]
+fn keys_and_buttons_have_names() {
+    assert(get_scancode_name(.A) == "A" && get_scancode_name(.RETURN) == "Return")
+    assert(get_scancode_from_name("Space") == .SPACE)
+    assert(Keycode::ESCAPE.name().as_str() == "Escape")
+    assert(Keycode::from_name("Escape") == Keycode::ESCAPE)
+    assert(controller_button_mapping_name(.A) == "a" && controller_button_mapping_name(.INVALID) == "")
+    assert(controller_axis_from_name("leftx") == .LEFTX && controller_axis_from_name("nope") == .INVALID)
+}
+
+#[test]
+fn sdl_says_what_it_is() {
+    let v = get_version()
+    assert(v.major == 2 && v.minor == 32)
+    assert(get_platform().len() > 0)
+    assert(get_cpu_count() > 0)
+}

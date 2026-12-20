@@ -1,0 +1,2298 @@
+// SDL's enums, as SDL 2.32's headers declare them, written from them by
+// `tools/gen_enums.py`: each is the binding's own, so it has `name`, `from_value`
+// and `variants`, and a parameter that takes one takes `.SPACE` (Dazzle's D-0175).
+// `enums_test.dz` holds every value to SDL's.
+
+/// The subsystems `init` starts, `.{ .VIDEO, .AUDIO }`.
+#[flags]
+pub enum InitFlags : u32 {
+    TIMER = 0x1
+    AUDIO = 0x10
+    /// SDL_INIT_VIDEO implies SDL_INIT_EVENTS
+    VIDEO = 0x20
+    /// SDL_INIT_JOYSTICK implies SDL_INIT_EVENTS
+    JOYSTICK = 0x200
+    HAPTIC = 0x1000
+    /// SDL_INIT_GAMECONTROLLER implies SDL_INIT_JOYSTICK
+    GAMECONTROLLER = 0x2000
+    EVENTS = 0x4000
+    SENSOR = 0x8000
+}
+
+/// A key by where it is on a US keyboard, whatever the layout says it is: `W` is the key above
+/// `S` on every keyboard. What the key types is its `Keycode`.
+pub enum Scancode : i32 {
+    UNKNOWN = 0
+    A = 4
+    B = 5
+    C = 6
+    D = 7
+    E = 8
+    F = 9
+    G = 10
+    H = 11
+    I = 12
+    J = 13
+    K = 14
+    L = 15
+    M = 16
+    N = 17
+    O = 18
+    P = 19
+    Q = 20
+    R = 21
+    S = 22
+    T = 23
+    U = 24
+    V = 25
+    W = 26
+    X = 27
+    Y = 28
+    Z = 29
+    DIGIT_1 = 30
+    DIGIT_2 = 31
+    DIGIT_3 = 32
+    DIGIT_4 = 33
+    DIGIT_5 = 34
+    DIGIT_6 = 35
+    DIGIT_7 = 36
+    DIGIT_8 = 37
+    DIGIT_9 = 38
+    DIGIT_0 = 39
+    RETURN = 40
+    ESCAPE = 41
+    BACKSPACE = 42
+    TAB = 43
+    SPACE = 44
+    MINUS = 45
+    EQUALS = 46
+    LEFTBRACKET = 47
+    RIGHTBRACKET = 48
+    /// Located at the lower left of the return * key on ISO keyboards and at the right end * of
+    /// the QWERTY row on ANSI keyboards. * Produces REVERSE SOLIDUS (backslash) and * VERTICAL
+    /// LINE in a US layout, REVERSE * SOLIDUS and VERTICAL LINE in a UK Mac * layout, NUMBER
+    /// SIGN and TILDE in a UK * Windows layout, DOLLAR SIGN and POUND SIGN * in a Swiss German
+    /// layout, NUMBER SIGN and * APOSTROPHE in a German layout, GRAVE * ACCENT and POUND SIGN
+    /// in a French Mac * layout, and ASTERISK and MICRO SIGN in a * French Windows layout
+    BACKSLASH = 49
+    /// ISO USB keyboards actually use this code * instead of 49 for the same key, but all *
+    /// OSes I've seen treat the two codes * identically. So, as an implementor, unless * your
+    /// keyboard generates both of those * codes and your OS treats them differently, * you
+    /// should generate SDL_SCANCODE_BACKSLASH * instead of this code. As a user, you * should
+    /// not rely on this code because SDL * will never generate it with most (all?) * keyboards
+    NONUSHASH = 50
+    SEMICOLON = 51
+    APOSTROPHE = 52
+    /// Located in the top left corner (on both ANSI * and ISO keyboards). Produces GRAVE ACCENT
+    /// and * TILDE in a US Windows layout and in US and UK * Mac layouts on ANSI keyboards,
+    /// GRAVE ACCENT * and NOT SIGN in a UK Windows layout, SECTION * SIGN and PLUS-MINUS SIGN
+    /// in US and UK Mac * layouts on ISO keyboards, SECTION SIGN and * DEGREE SIGN in a Swiss
+    /// German layout (Mac: * only on ISO keyboards), CIRCUMFLEX ACCENT and * DEGREE SIGN in a
+    /// German layout (Mac: only on * ISO keyboards), SUPERSCRIPT TWO and TILDE in a * French
+    /// Windows layout, COMMERCIAL AT and * NUMBER SIGN in a French Mac layout on ISO *
+    /// keyboards, and LESS-THAN SIGN and GREATER-THAN * SIGN in a Swiss German, German, or
+    /// French Mac * layout on ANSI keyboards
+    GRAVE = 53
+    COMMA = 54
+    PERIOD = 55
+    SLASH = 56
+    CAPSLOCK = 57
+    F1 = 58
+    F2 = 59
+    F3 = 60
+    F4 = 61
+    F5 = 62
+    F6 = 63
+    F7 = 64
+    F8 = 65
+    F9 = 66
+    F10 = 67
+    F11 = 68
+    F12 = 69
+    PRINTSCREEN = 70
+    SCROLLLOCK = 71
+    PAUSE = 72
+    /// insert on PC, help on some Mac keyboards (but does send code 73, not 117)
+    INSERT = 73
+    HOME = 74
+    PAGEUP = 75
+    DELETE = 76
+    END = 77
+    PAGEDOWN = 78
+    RIGHT = 79
+    LEFT = 80
+    DOWN = 81
+    UP = 82
+    /// num lock on PC, clear on Mac keyboards
+    NUMLOCKCLEAR = 83
+    KP_DIVIDE = 84
+    KP_MULTIPLY = 85
+    KP_MINUS = 86
+    KP_PLUS = 87
+    KP_ENTER = 88
+    KP_1 = 89
+    KP_2 = 90
+    KP_3 = 91
+    KP_4 = 92
+    KP_5 = 93
+    KP_6 = 94
+    KP_7 = 95
+    KP_8 = 96
+    KP_9 = 97
+    KP_0 = 98
+    KP_PERIOD = 99
+    /// This is the additional key that ISO * keyboards have over ANSI ones, * located between
+    /// left shift and Y. * Produces GRAVE ACCENT and TILDE in a * US or UK Mac layout, REVERSE
+    /// SOLIDUS * (backslash) and VERTICAL LINE in a * US or UK Windows layout, and * LESS-THAN
+    /// SIGN and GREATER-THAN SIGN * in a Swiss German, German, or French * layout
+    NONUSBACKSLASH = 100
+    /// windows contextual menu, compose
+    APPLICATION = 101
+    /// The USB document says this is a status flag, * not a physical key - but some Mac
+    /// keyboards * do have a power key
+    POWER = 102
+    KP_EQUALS = 103
+    F13 = 104
+    F14 = 105
+    F15 = 106
+    F16 = 107
+    F17 = 108
+    F18 = 109
+    F19 = 110
+    F20 = 111
+    F21 = 112
+    F22 = 113
+    F23 = 114
+    F24 = 115
+    EXECUTE = 116
+    /// AL Integrated Help Center
+    HELP = 117
+    /// Menu (show menu)
+    MENU = 118
+    SELECT = 119
+    /// AC Stop
+    STOP = 120
+    /// AC Redo/Repeat
+    AGAIN = 121
+    /// AC Undo
+    UNDO = 122
+    /// AC Cut
+    CUT = 123
+    /// AC Copy
+    COPY = 124
+    /// AC Paste
+    PASTE = 125
+    /// AC Find
+    FIND = 126
+    MUTE = 127
+    VOLUMEUP = 128
+    VOLUMEDOWN = 129
+    KP_COMMA = 133
+    KP_EQUALSAS400 = 134
+    /// used on Asian keyboards, see footnotes in USB doc
+    INTERNATIONAL1 = 135
+    INTERNATIONAL2 = 136
+    /// Yen
+    INTERNATIONAL3 = 137
+    INTERNATIONAL4 = 138
+    INTERNATIONAL5 = 139
+    INTERNATIONAL6 = 140
+    INTERNATIONAL7 = 141
+    INTERNATIONAL8 = 142
+    INTERNATIONAL9 = 143
+    /// Hangul/English toggle
+    LANG1 = 144
+    /// Hanja conversion
+    LANG2 = 145
+    /// Katakana
+    LANG3 = 146
+    /// Hiragana
+    LANG4 = 147
+    /// Zenkaku/Hankaku
+    LANG5 = 148
+    /// reserved
+    LANG6 = 149
+    /// reserved
+    LANG7 = 150
+    /// reserved
+    LANG8 = 151
+    /// reserved
+    LANG9 = 152
+    /// Erase-Eaze
+    ALTERASE = 153
+    SYSREQ = 154
+    /// AC Cancel
+    CANCEL = 155
+    CLEAR = 156
+    PRIOR = 157
+    RETURN2 = 158
+    SEPARATOR = 159
+    OUT = 160
+    OPER = 161
+    CLEARAGAIN = 162
+    CRSEL = 163
+    EXSEL = 164
+    KP_00 = 176
+    KP_000 = 177
+    THOUSANDSSEPARATOR = 178
+    DECIMALSEPARATOR = 179
+    CURRENCYUNIT = 180
+    CURRENCYSUBUNIT = 181
+    KP_LEFTPAREN = 182
+    KP_RIGHTPAREN = 183
+    KP_LEFTBRACE = 184
+    KP_RIGHTBRACE = 185
+    KP_TAB = 186
+    KP_BACKSPACE = 187
+    KP_A = 188
+    KP_B = 189
+    KP_C = 190
+    KP_D = 191
+    KP_E = 192
+    KP_F = 193
+    KP_XOR = 194
+    KP_POWER = 195
+    KP_PERCENT = 196
+    KP_LESS = 197
+    KP_GREATER = 198
+    KP_AMPERSAND = 199
+    KP_DBLAMPERSAND = 200
+    KP_VERTICALBAR = 201
+    KP_DBLVERTICALBAR = 202
+    KP_COLON = 203
+    KP_HASH = 204
+    KP_SPACE = 205
+    KP_AT = 206
+    KP_EXCLAM = 207
+    KP_MEMSTORE = 208
+    KP_MEMRECALL = 209
+    KP_MEMCLEAR = 210
+    KP_MEMADD = 211
+    KP_MEMSUBTRACT = 212
+    KP_MEMMULTIPLY = 213
+    KP_MEMDIVIDE = 214
+    KP_PLUSMINUS = 215
+    KP_CLEAR = 216
+    KP_CLEARENTRY = 217
+    KP_BINARY = 218
+    KP_OCTAL = 219
+    KP_DECIMAL = 220
+    KP_HEXADECIMAL = 221
+    LCTRL = 224
+    LSHIFT = 225
+    /// alt, option
+    LALT = 226
+    /// windows, command (apple), meta
+    LGUI = 227
+    RCTRL = 228
+    RSHIFT = 229
+    /// alt gr, option
+    RALT = 230
+    /// windows, command (apple), meta
+    RGUI = 231
+    /// I'm not sure if this is really not covered * by any of the above, but since there's a *
+    /// special KMOD_MODE for it I'm adding it here
+    MODE = 257
+    AUDIONEXT = 258
+    AUDIOPREV = 259
+    AUDIOSTOP = 260
+    AUDIOPLAY = 261
+    AUDIOMUTE = 262
+    MEDIASELECT = 263
+    /// AL Internet Browser
+    WWW = 264
+    MAIL = 265
+    /// AL Calculator
+    CALCULATOR = 266
+    COMPUTER = 267
+    /// AC Search
+    AC_SEARCH = 268
+    /// AC Home
+    AC_HOME = 269
+    /// AC Back
+    AC_BACK = 270
+    /// AC Forward
+    AC_FORWARD = 271
+    /// AC Stop
+    AC_STOP = 272
+    /// AC Refresh
+    AC_REFRESH = 273
+    /// AC Bookmarks
+    AC_BOOKMARKS = 274
+    BRIGHTNESSDOWN = 275
+    BRIGHTNESSUP = 276
+    /// display mirroring/dual display switch, video mode switch
+    DISPLAYSWITCH = 277
+    KBDILLUMTOGGLE = 278
+    KBDILLUMDOWN = 279
+    KBDILLUMUP = 280
+    EJECT = 281
+    /// SC System Sleep
+    SLEEP = 282
+    APP1 = 283
+    APP2 = 284
+    AUDIOREWIND = 285
+    AUDIOFASTFORWARD = 286
+    /// Usually situated below the display on phones and used as a multi-function feature key
+    /// for selecting a software defined function shown on the bottom left of the display
+    SOFTLEFT = 287
+    /// Usually situated below the display on phones and used as a multi-function feature key
+    /// for selecting a software defined function shown on the bottom right of the display
+    SOFTRIGHT = 288
+    /// Used for accepting phone calls
+    CALL = 289
+    /// Used for rejecting phone calls
+    ENDCALL = 290
+}
+
+/// SDL's `SDL_Scancode` for a `Scancode`.
+pub(module) fn scancode_to_c(v: Scancode) -> native::SDL_Scancode {
+    switch v {
+        case UNKNOWN {
+            return .SDL_SCANCODE_UNKNOWN
+        }
+        case A {
+            return .SDL_SCANCODE_A
+        }
+        case B {
+            return .SDL_SCANCODE_B
+        }
+        case C {
+            return .SDL_SCANCODE_C
+        }
+        case D {
+            return .SDL_SCANCODE_D
+        }
+        case E {
+            return .SDL_SCANCODE_E
+        }
+        case F {
+            return .SDL_SCANCODE_F
+        }
+        case G {
+            return .SDL_SCANCODE_G
+        }
+        case H {
+            return .SDL_SCANCODE_H
+        }
+        case I {
+            return .SDL_SCANCODE_I
+        }
+        case J {
+            return .SDL_SCANCODE_J
+        }
+        case K {
+            return .SDL_SCANCODE_K
+        }
+        case L {
+            return .SDL_SCANCODE_L
+        }
+        case M {
+            return .SDL_SCANCODE_M
+        }
+        case N {
+            return .SDL_SCANCODE_N
+        }
+        case O {
+            return .SDL_SCANCODE_O
+        }
+        case P {
+            return .SDL_SCANCODE_P
+        }
+        case Q {
+            return .SDL_SCANCODE_Q
+        }
+        case R {
+            return .SDL_SCANCODE_R
+        }
+        case S {
+            return .SDL_SCANCODE_S
+        }
+        case T {
+            return .SDL_SCANCODE_T
+        }
+        case U {
+            return .SDL_SCANCODE_U
+        }
+        case V {
+            return .SDL_SCANCODE_V
+        }
+        case W {
+            return .SDL_SCANCODE_W
+        }
+        case X {
+            return .SDL_SCANCODE_X
+        }
+        case Y {
+            return .SDL_SCANCODE_Y
+        }
+        case Z {
+            return .SDL_SCANCODE_Z
+        }
+        case DIGIT_1 {
+            return .SDL_SCANCODE_1
+        }
+        case DIGIT_2 {
+            return .SDL_SCANCODE_2
+        }
+        case DIGIT_3 {
+            return .SDL_SCANCODE_3
+        }
+        case DIGIT_4 {
+            return .SDL_SCANCODE_4
+        }
+        case DIGIT_5 {
+            return .SDL_SCANCODE_5
+        }
+        case DIGIT_6 {
+            return .SDL_SCANCODE_6
+        }
+        case DIGIT_7 {
+            return .SDL_SCANCODE_7
+        }
+        case DIGIT_8 {
+            return .SDL_SCANCODE_8
+        }
+        case DIGIT_9 {
+            return .SDL_SCANCODE_9
+        }
+        case DIGIT_0 {
+            return .SDL_SCANCODE_0
+        }
+        case RETURN {
+            return .SDL_SCANCODE_RETURN
+        }
+        case ESCAPE {
+            return .SDL_SCANCODE_ESCAPE
+        }
+        case BACKSPACE {
+            return .SDL_SCANCODE_BACKSPACE
+        }
+        case TAB {
+            return .SDL_SCANCODE_TAB
+        }
+        case SPACE {
+            return .SDL_SCANCODE_SPACE
+        }
+        case MINUS {
+            return .SDL_SCANCODE_MINUS
+        }
+        case EQUALS {
+            return .SDL_SCANCODE_EQUALS
+        }
+        case LEFTBRACKET {
+            return .SDL_SCANCODE_LEFTBRACKET
+        }
+        case RIGHTBRACKET {
+            return .SDL_SCANCODE_RIGHTBRACKET
+        }
+        case BACKSLASH {
+            return .SDL_SCANCODE_BACKSLASH
+        }
+        case NONUSHASH {
+            return .SDL_SCANCODE_NONUSHASH
+        }
+        case SEMICOLON {
+            return .SDL_SCANCODE_SEMICOLON
+        }
+        case APOSTROPHE {
+            return .SDL_SCANCODE_APOSTROPHE
+        }
+        case GRAVE {
+            return .SDL_SCANCODE_GRAVE
+        }
+        case COMMA {
+            return .SDL_SCANCODE_COMMA
+        }
+        case PERIOD {
+            return .SDL_SCANCODE_PERIOD
+        }
+        case SLASH {
+            return .SDL_SCANCODE_SLASH
+        }
+        case CAPSLOCK {
+            return .SDL_SCANCODE_CAPSLOCK
+        }
+        case F1 {
+            return .SDL_SCANCODE_F1
+        }
+        case F2 {
+            return .SDL_SCANCODE_F2
+        }
+        case F3 {
+            return .SDL_SCANCODE_F3
+        }
+        case F4 {
+            return .SDL_SCANCODE_F4
+        }
+        case F5 {
+            return .SDL_SCANCODE_F5
+        }
+        case F6 {
+            return .SDL_SCANCODE_F6
+        }
+        case F7 {
+            return .SDL_SCANCODE_F7
+        }
+        case F8 {
+            return .SDL_SCANCODE_F8
+        }
+        case F9 {
+            return .SDL_SCANCODE_F9
+        }
+        case F10 {
+            return .SDL_SCANCODE_F10
+        }
+        case F11 {
+            return .SDL_SCANCODE_F11
+        }
+        case F12 {
+            return .SDL_SCANCODE_F12
+        }
+        case PRINTSCREEN {
+            return .SDL_SCANCODE_PRINTSCREEN
+        }
+        case SCROLLLOCK {
+            return .SDL_SCANCODE_SCROLLLOCK
+        }
+        case PAUSE {
+            return .SDL_SCANCODE_PAUSE
+        }
+        case INSERT {
+            return .SDL_SCANCODE_INSERT
+        }
+        case HOME {
+            return .SDL_SCANCODE_HOME
+        }
+        case PAGEUP {
+            return .SDL_SCANCODE_PAGEUP
+        }
+        case DELETE {
+            return .SDL_SCANCODE_DELETE
+        }
+        case END {
+            return .SDL_SCANCODE_END
+        }
+        case PAGEDOWN {
+            return .SDL_SCANCODE_PAGEDOWN
+        }
+        case RIGHT {
+            return .SDL_SCANCODE_RIGHT
+        }
+        case LEFT {
+            return .SDL_SCANCODE_LEFT
+        }
+        case DOWN {
+            return .SDL_SCANCODE_DOWN
+        }
+        case UP {
+            return .SDL_SCANCODE_UP
+        }
+        case NUMLOCKCLEAR {
+            return .SDL_SCANCODE_NUMLOCKCLEAR
+        }
+        case KP_DIVIDE {
+            return .SDL_SCANCODE_KP_DIVIDE
+        }
+        case KP_MULTIPLY {
+            return .SDL_SCANCODE_KP_MULTIPLY
+        }
+        case KP_MINUS {
+            return .SDL_SCANCODE_KP_MINUS
+        }
+        case KP_PLUS {
+            return .SDL_SCANCODE_KP_PLUS
+        }
+        case KP_ENTER {
+            return .SDL_SCANCODE_KP_ENTER
+        }
+        case KP_1 {
+            return .SDL_SCANCODE_KP_1
+        }
+        case KP_2 {
+            return .SDL_SCANCODE_KP_2
+        }
+        case KP_3 {
+            return .SDL_SCANCODE_KP_3
+        }
+        case KP_4 {
+            return .SDL_SCANCODE_KP_4
+        }
+        case KP_5 {
+            return .SDL_SCANCODE_KP_5
+        }
+        case KP_6 {
+            return .SDL_SCANCODE_KP_6
+        }
+        case KP_7 {
+            return .SDL_SCANCODE_KP_7
+        }
+        case KP_8 {
+            return .SDL_SCANCODE_KP_8
+        }
+        case KP_9 {
+            return .SDL_SCANCODE_KP_9
+        }
+        case KP_0 {
+            return .SDL_SCANCODE_KP_0
+        }
+        case KP_PERIOD {
+            return .SDL_SCANCODE_KP_PERIOD
+        }
+        case NONUSBACKSLASH {
+            return .SDL_SCANCODE_NONUSBACKSLASH
+        }
+        case APPLICATION {
+            return .SDL_SCANCODE_APPLICATION
+        }
+        case POWER {
+            return .SDL_SCANCODE_POWER
+        }
+        case KP_EQUALS {
+            return .SDL_SCANCODE_KP_EQUALS
+        }
+        case F13 {
+            return .SDL_SCANCODE_F13
+        }
+        case F14 {
+            return .SDL_SCANCODE_F14
+        }
+        case F15 {
+            return .SDL_SCANCODE_F15
+        }
+        case F16 {
+            return .SDL_SCANCODE_F16
+        }
+        case F17 {
+            return .SDL_SCANCODE_F17
+        }
+        case F18 {
+            return .SDL_SCANCODE_F18
+        }
+        case F19 {
+            return .SDL_SCANCODE_F19
+        }
+        case F20 {
+            return .SDL_SCANCODE_F20
+        }
+        case F21 {
+            return .SDL_SCANCODE_F21
+        }
+        case F22 {
+            return .SDL_SCANCODE_F22
+        }
+        case F23 {
+            return .SDL_SCANCODE_F23
+        }
+        case F24 {
+            return .SDL_SCANCODE_F24
+        }
+        case EXECUTE {
+            return .SDL_SCANCODE_EXECUTE
+        }
+        case HELP {
+            return .SDL_SCANCODE_HELP
+        }
+        case MENU {
+            return .SDL_SCANCODE_MENU
+        }
+        case SELECT {
+            return .SDL_SCANCODE_SELECT
+        }
+        case STOP {
+            return .SDL_SCANCODE_STOP
+        }
+        case AGAIN {
+            return .SDL_SCANCODE_AGAIN
+        }
+        case UNDO {
+            return .SDL_SCANCODE_UNDO
+        }
+        case CUT {
+            return .SDL_SCANCODE_CUT
+        }
+        case COPY {
+            return .SDL_SCANCODE_COPY
+        }
+        case PASTE {
+            return .SDL_SCANCODE_PASTE
+        }
+        case FIND {
+            return .SDL_SCANCODE_FIND
+        }
+        case MUTE {
+            return .SDL_SCANCODE_MUTE
+        }
+        case VOLUMEUP {
+            return .SDL_SCANCODE_VOLUMEUP
+        }
+        case VOLUMEDOWN {
+            return .SDL_SCANCODE_VOLUMEDOWN
+        }
+        case KP_COMMA {
+            return .SDL_SCANCODE_KP_COMMA
+        }
+        case KP_EQUALSAS400 {
+            return .SDL_SCANCODE_KP_EQUALSAS400
+        }
+        case INTERNATIONAL1 {
+            return .SDL_SCANCODE_INTERNATIONAL1
+        }
+        case INTERNATIONAL2 {
+            return .SDL_SCANCODE_INTERNATIONAL2
+        }
+        case INTERNATIONAL3 {
+            return .SDL_SCANCODE_INTERNATIONAL3
+        }
+        case INTERNATIONAL4 {
+            return .SDL_SCANCODE_INTERNATIONAL4
+        }
+        case INTERNATIONAL5 {
+            return .SDL_SCANCODE_INTERNATIONAL5
+        }
+        case INTERNATIONAL6 {
+            return .SDL_SCANCODE_INTERNATIONAL6
+        }
+        case INTERNATIONAL7 {
+            return .SDL_SCANCODE_INTERNATIONAL7
+        }
+        case INTERNATIONAL8 {
+            return .SDL_SCANCODE_INTERNATIONAL8
+        }
+        case INTERNATIONAL9 {
+            return .SDL_SCANCODE_INTERNATIONAL9
+        }
+        case LANG1 {
+            return .SDL_SCANCODE_LANG1
+        }
+        case LANG2 {
+            return .SDL_SCANCODE_LANG2
+        }
+        case LANG3 {
+            return .SDL_SCANCODE_LANG3
+        }
+        case LANG4 {
+            return .SDL_SCANCODE_LANG4
+        }
+        case LANG5 {
+            return .SDL_SCANCODE_LANG5
+        }
+        case LANG6 {
+            return .SDL_SCANCODE_LANG6
+        }
+        case LANG7 {
+            return .SDL_SCANCODE_LANG7
+        }
+        case LANG8 {
+            return .SDL_SCANCODE_LANG8
+        }
+        case LANG9 {
+            return .SDL_SCANCODE_LANG9
+        }
+        case ALTERASE {
+            return .SDL_SCANCODE_ALTERASE
+        }
+        case SYSREQ {
+            return .SDL_SCANCODE_SYSREQ
+        }
+        case CANCEL {
+            return .SDL_SCANCODE_CANCEL
+        }
+        case CLEAR {
+            return .SDL_SCANCODE_CLEAR
+        }
+        case PRIOR {
+            return .SDL_SCANCODE_PRIOR
+        }
+        case RETURN2 {
+            return .SDL_SCANCODE_RETURN2
+        }
+        case SEPARATOR {
+            return .SDL_SCANCODE_SEPARATOR
+        }
+        case OUT {
+            return .SDL_SCANCODE_OUT
+        }
+        case OPER {
+            return .SDL_SCANCODE_OPER
+        }
+        case CLEARAGAIN {
+            return .SDL_SCANCODE_CLEARAGAIN
+        }
+        case CRSEL {
+            return .SDL_SCANCODE_CRSEL
+        }
+        case EXSEL {
+            return .SDL_SCANCODE_EXSEL
+        }
+        case KP_00 {
+            return .SDL_SCANCODE_KP_00
+        }
+        case KP_000 {
+            return .SDL_SCANCODE_KP_000
+        }
+        case THOUSANDSSEPARATOR {
+            return .SDL_SCANCODE_THOUSANDSSEPARATOR
+        }
+        case DECIMALSEPARATOR {
+            return .SDL_SCANCODE_DECIMALSEPARATOR
+        }
+        case CURRENCYUNIT {
+            return .SDL_SCANCODE_CURRENCYUNIT
+        }
+        case CURRENCYSUBUNIT {
+            return .SDL_SCANCODE_CURRENCYSUBUNIT
+        }
+        case KP_LEFTPAREN {
+            return .SDL_SCANCODE_KP_LEFTPAREN
+        }
+        case KP_RIGHTPAREN {
+            return .SDL_SCANCODE_KP_RIGHTPAREN
+        }
+        case KP_LEFTBRACE {
+            return .SDL_SCANCODE_KP_LEFTBRACE
+        }
+        case KP_RIGHTBRACE {
+            return .SDL_SCANCODE_KP_RIGHTBRACE
+        }
+        case KP_TAB {
+            return .SDL_SCANCODE_KP_TAB
+        }
+        case KP_BACKSPACE {
+            return .SDL_SCANCODE_KP_BACKSPACE
+        }
+        case KP_A {
+            return .SDL_SCANCODE_KP_A
+        }
+        case KP_B {
+            return .SDL_SCANCODE_KP_B
+        }
+        case KP_C {
+            return .SDL_SCANCODE_KP_C
+        }
+        case KP_D {
+            return .SDL_SCANCODE_KP_D
+        }
+        case KP_E {
+            return .SDL_SCANCODE_KP_E
+        }
+        case KP_F {
+            return .SDL_SCANCODE_KP_F
+        }
+        case KP_XOR {
+            return .SDL_SCANCODE_KP_XOR
+        }
+        case KP_POWER {
+            return .SDL_SCANCODE_KP_POWER
+        }
+        case KP_PERCENT {
+            return .SDL_SCANCODE_KP_PERCENT
+        }
+        case KP_LESS {
+            return .SDL_SCANCODE_KP_LESS
+        }
+        case KP_GREATER {
+            return .SDL_SCANCODE_KP_GREATER
+        }
+        case KP_AMPERSAND {
+            return .SDL_SCANCODE_KP_AMPERSAND
+        }
+        case KP_DBLAMPERSAND {
+            return .SDL_SCANCODE_KP_DBLAMPERSAND
+        }
+        case KP_VERTICALBAR {
+            return .SDL_SCANCODE_KP_VERTICALBAR
+        }
+        case KP_DBLVERTICALBAR {
+            return .SDL_SCANCODE_KP_DBLVERTICALBAR
+        }
+        case KP_COLON {
+            return .SDL_SCANCODE_KP_COLON
+        }
+        case KP_HASH {
+            return .SDL_SCANCODE_KP_HASH
+        }
+        case KP_SPACE {
+            return .SDL_SCANCODE_KP_SPACE
+        }
+        case KP_AT {
+            return .SDL_SCANCODE_KP_AT
+        }
+        case KP_EXCLAM {
+            return .SDL_SCANCODE_KP_EXCLAM
+        }
+        case KP_MEMSTORE {
+            return .SDL_SCANCODE_KP_MEMSTORE
+        }
+        case KP_MEMRECALL {
+            return .SDL_SCANCODE_KP_MEMRECALL
+        }
+        case KP_MEMCLEAR {
+            return .SDL_SCANCODE_KP_MEMCLEAR
+        }
+        case KP_MEMADD {
+            return .SDL_SCANCODE_KP_MEMADD
+        }
+        case KP_MEMSUBTRACT {
+            return .SDL_SCANCODE_KP_MEMSUBTRACT
+        }
+        case KP_MEMMULTIPLY {
+            return .SDL_SCANCODE_KP_MEMMULTIPLY
+        }
+        case KP_MEMDIVIDE {
+            return .SDL_SCANCODE_KP_MEMDIVIDE
+        }
+        case KP_PLUSMINUS {
+            return .SDL_SCANCODE_KP_PLUSMINUS
+        }
+        case KP_CLEAR {
+            return .SDL_SCANCODE_KP_CLEAR
+        }
+        case KP_CLEARENTRY {
+            return .SDL_SCANCODE_KP_CLEARENTRY
+        }
+        case KP_BINARY {
+            return .SDL_SCANCODE_KP_BINARY
+        }
+        case KP_OCTAL {
+            return .SDL_SCANCODE_KP_OCTAL
+        }
+        case KP_DECIMAL {
+            return .SDL_SCANCODE_KP_DECIMAL
+        }
+        case KP_HEXADECIMAL {
+            return .SDL_SCANCODE_KP_HEXADECIMAL
+        }
+        case LCTRL {
+            return .SDL_SCANCODE_LCTRL
+        }
+        case LSHIFT {
+            return .SDL_SCANCODE_LSHIFT
+        }
+        case LALT {
+            return .SDL_SCANCODE_LALT
+        }
+        case LGUI {
+            return .SDL_SCANCODE_LGUI
+        }
+        case RCTRL {
+            return .SDL_SCANCODE_RCTRL
+        }
+        case RSHIFT {
+            return .SDL_SCANCODE_RSHIFT
+        }
+        case RALT {
+            return .SDL_SCANCODE_RALT
+        }
+        case RGUI {
+            return .SDL_SCANCODE_RGUI
+        }
+        case MODE {
+            return .SDL_SCANCODE_MODE
+        }
+        case AUDIONEXT {
+            return .SDL_SCANCODE_AUDIONEXT
+        }
+        case AUDIOPREV {
+            return .SDL_SCANCODE_AUDIOPREV
+        }
+        case AUDIOSTOP {
+            return .SDL_SCANCODE_AUDIOSTOP
+        }
+        case AUDIOPLAY {
+            return .SDL_SCANCODE_AUDIOPLAY
+        }
+        case AUDIOMUTE {
+            return .SDL_SCANCODE_AUDIOMUTE
+        }
+        case MEDIASELECT {
+            return .SDL_SCANCODE_MEDIASELECT
+        }
+        case WWW {
+            return .SDL_SCANCODE_WWW
+        }
+        case MAIL {
+            return .SDL_SCANCODE_MAIL
+        }
+        case CALCULATOR {
+            return .SDL_SCANCODE_CALCULATOR
+        }
+        case COMPUTER {
+            return .SDL_SCANCODE_COMPUTER
+        }
+        case AC_SEARCH {
+            return .SDL_SCANCODE_AC_SEARCH
+        }
+        case AC_HOME {
+            return .SDL_SCANCODE_AC_HOME
+        }
+        case AC_BACK {
+            return .SDL_SCANCODE_AC_BACK
+        }
+        case AC_FORWARD {
+            return .SDL_SCANCODE_AC_FORWARD
+        }
+        case AC_STOP {
+            return .SDL_SCANCODE_AC_STOP
+        }
+        case AC_REFRESH {
+            return .SDL_SCANCODE_AC_REFRESH
+        }
+        case AC_BOOKMARKS {
+            return .SDL_SCANCODE_AC_BOOKMARKS
+        }
+        case BRIGHTNESSDOWN {
+            return .SDL_SCANCODE_BRIGHTNESSDOWN
+        }
+        case BRIGHTNESSUP {
+            return .SDL_SCANCODE_BRIGHTNESSUP
+        }
+        case DISPLAYSWITCH {
+            return .SDL_SCANCODE_DISPLAYSWITCH
+        }
+        case KBDILLUMTOGGLE {
+            return .SDL_SCANCODE_KBDILLUMTOGGLE
+        }
+        case KBDILLUMDOWN {
+            return .SDL_SCANCODE_KBDILLUMDOWN
+        }
+        case KBDILLUMUP {
+            return .SDL_SCANCODE_KBDILLUMUP
+        }
+        case EJECT {
+            return .SDL_SCANCODE_EJECT
+        }
+        case SLEEP {
+            return .SDL_SCANCODE_SLEEP
+        }
+        case APP1 {
+            return .SDL_SCANCODE_APP1
+        }
+        case APP2 {
+            return .SDL_SCANCODE_APP2
+        }
+        case AUDIOREWIND {
+            return .SDL_SCANCODE_AUDIOREWIND
+        }
+        case AUDIOFASTFORWARD {
+            return .SDL_SCANCODE_AUDIOFASTFORWARD
+        }
+        case SOFTLEFT {
+            return .SDL_SCANCODE_SOFTLEFT
+        }
+        case SOFTRIGHT {
+            return .SDL_SCANCODE_SOFTRIGHT
+        }
+        case CALL {
+            return .SDL_SCANCODE_CALL
+        }
+        case ENDCALL {
+            return .SDL_SCANCODE_ENDCALL
+        }
+    }
+}
+
+/// The modifier keys held, each side apart: `mods.has(.LCTRL) || mods.has(.RCTRL)` is either
+/// Ctrl.
+#[flags]
+pub enum KeyMod : u16 {
+    LSHIFT = 0x1
+    RSHIFT = 0x2
+    LCTRL = 0x40
+    RCTRL = 0x80
+    LALT = 0x100
+    RALT = 0x200
+    LGUI = 0x400
+    RGUI = 0x800
+    NUM = 0x1000
+    CAPS = 0x2000
+    MODE = 0x4000
+    SCROLL = 0x8000
+}
+
+/// How a window is made and what it is: `.{ .RESIZABLE, .OPENGL }`. Fullscreen at the desktop's
+/// size is `Window::set_fullscreen(.DESKTOP)`, since SDL's flag for it is two bits.
+#[flags]
+pub enum WindowFlags : u32 {
+    /// fullscreen window
+    FULLSCREEN = 0x1
+    /// window usable with OpenGL context
+    OPENGL = 0x2
+    /// window is visible
+    SHOWN = 0x4
+    /// window is not visible
+    HIDDEN = 0x8
+    /// no window decoration
+    BORDERLESS = 0x10
+    /// window can be resized
+    RESIZABLE = 0x20
+    /// window is minimized
+    MINIMIZED = 0x40
+    /// window is maximized
+    MAXIMIZED = 0x80
+    /// window has grabbed mouse input
+    MOUSE_GRABBED = 0x100
+    /// window has input focus
+    INPUT_FOCUS = 0x200
+    /// window has mouse focus
+    MOUSE_FOCUS = 0x400
+    /// window not created by SDL
+    FOREIGN = 0x800
+    /// window should be created in high-DPI mode if supported. On macOS NSHighResolutionCapable
+    /// must be set true in the application's Info.plist for this to have any effect
+    ALLOW_HIGHDPI = 0x2000
+    /// window has mouse captured (unrelated to MOUSE_GRABBED)
+    MOUSE_CAPTURE = 0x4000
+    /// window should always be above others
+    ALWAYS_ON_TOP = 0x8000
+    /// window should not be added to the taskbar
+    SKIP_TASKBAR = 0x10000
+    /// window should be treated as a utility window
+    UTILITY = 0x20000
+    /// window should be treated as a tooltip
+    TOOLTIP = 0x40000
+    /// window should be treated as a popup menu
+    POPUP_MENU = 0x80000
+    /// window has grabbed keyboard input
+    KEYBOARD_GRABBED = 0x100000
+    /// window usable for Vulkan surface
+    VULKAN = 0x10000000
+    /// window usable for Metal view
+    METAL = 0x20000000
+}
+
+/// What happened to a window, in a `WindowEvent`.
+pub enum WindowEventId : u8 {
+    /// Never used
+    NONE = 0
+    /// Window has been shown
+    SHOWN = 1
+    /// Window has been hidden
+    HIDDEN = 2
+    /// Window has been exposed and should be redrawn
+    EXPOSED = 3
+    /// Window has been moved to data1, data2
+    MOVED = 4
+    /// Window has been resized to data1xdata2
+    RESIZED = 5
+    /// The window size has changed, either as a result of an API call or through the system or
+    /// user changing the window size
+    SIZE_CHANGED = 6
+    /// Window has been minimized
+    MINIMIZED = 7
+    /// Window has been maximized
+    MAXIMIZED = 8
+    /// Window has been restored to normal size and position
+    RESTORED = 9
+    /// Window has gained mouse focus
+    ENTER = 10
+    /// Window has lost mouse focus
+    LEAVE = 11
+    /// Window has gained keyboard focus
+    FOCUS_GAINED = 12
+    /// Window has lost keyboard focus
+    FOCUS_LOST = 13
+    /// The window manager requests that the window be closed
+    CLOSE = 14
+    /// Window is being offered a focus (should SetWindowInputFocus() on itself or a subwindow,
+    /// or ignore)
+    TAKE_FOCUS = 15
+    /// Window had a hit test that wasn't SDL_HITTEST_NORMAL
+    HIT_TEST = 16
+    /// The ICC profile of the window's display has changed
+    ICCPROF_CHANGED = 17
+    /// Window has been moved to display data1
+    DISPLAY_CHANGED = 18
+}
+
+/// What happened to a display, in a `DisplayEvent`.
+pub enum DisplayEventId : u8 {
+    /// Never used
+    NONE = 0
+    /// Display orientation has changed to data1
+    ORIENTATION = 1
+    /// Display has been added to the system
+    CONNECTED = 2
+    /// Display has been removed from the system
+    DISCONNECTED = 3
+    /// Display has changed position
+    MOVED = 4
+}
+
+/// Which way a display is turned.
+pub enum DisplayOrientation : i32 {
+    /// The display orientation can't be determined
+    UNKNOWN = 0
+    /// The display is in landscape mode, with the right side up, relative to portrait mode
+    LANDSCAPE = 1
+    /// The display is in landscape mode, with the left side up, relative to portrait mode
+    LANDSCAPE_FLIPPED = 2
+    /// The display is in portrait mode
+    PORTRAIT = 3
+    /// The display is in portrait mode, upside down
+    PORTRAIT_FLIPPED = 4
+}
+
+/// How `Window::flash` draws the user's eye.
+pub enum FlashOperation : i32 {
+    /// Cancel any window flash state
+    CANCEL = 0
+    /// Flash the window briefly to get attention
+    BRIEFLY = 1
+    /// Flash the window until it gets focus
+    UNTIL_FOCUSED = 2
+}
+
+/// SDL's `SDL_FlashOperation` for a `FlashOperation`.
+pub(module) fn flash_operation_to_c(v: FlashOperation) -> native::SDL_FlashOperation {
+    switch v {
+        case CANCEL {
+            return .SDL_FLASH_CANCEL
+        }
+        case BRIEFLY {
+            return .SDL_FLASH_BRIEFLY
+        }
+        case UNTIL_FOCUSED {
+            return .SDL_FLASH_UNTIL_FOCUSED
+        }
+    }
+}
+
+/// An OpenGL context's property, set by `gl_set_attribute` before the window is made.
+pub enum GlAttr : i32 {
+    /// the minimum number of bits for the red channel of the color buffer; defaults to 3
+    RED_SIZE = 0
+    /// the minimum number of bits for the green channel of the color buffer; defaults to 3
+    GREEN_SIZE = 1
+    /// the minimum number of bits for the blue channel of the color buffer; defaults to 2
+    BLUE_SIZE = 2
+    /// the minimum number of bits for the alpha channel of the color buffer; defaults to 0
+    ALPHA_SIZE = 3
+    /// the minimum number of bits for frame buffer size; defaults to 0
+    BUFFER_SIZE = 4
+    /// whether the output is single or double buffered; defaults to double buffering on
+    DOUBLEBUFFER = 5
+    /// the minimum number of bits in the depth buffer; defaults to 16
+    DEPTH_SIZE = 6
+    /// the minimum number of bits in the stencil buffer; defaults to 0
+    STENCIL_SIZE = 7
+    /// the minimum number of bits for the red channel of the accumulation buffer; defaults to 0
+    ACCUM_RED_SIZE = 8
+    /// the minimum number of bits for the green channel of the accumulation buffer; defaults to
+    /// 0
+    ACCUM_GREEN_SIZE = 9
+    /// the minimum number of bits for the blue channel of the accumulation buffer; defaults to
+    /// 0
+    ACCUM_BLUE_SIZE = 10
+    /// the minimum number of bits for the alpha channel of the accumulation buffer; defaults to
+    /// 0
+    ACCUM_ALPHA_SIZE = 11
+    /// whether the output is stereo 3D; defaults to off
+    STEREO = 12
+    /// the number of buffers used for multisample anti-aliasing; defaults to 0
+    MULTISAMPLEBUFFERS = 13
+    /// the number of samples used around the current pixel used for multisample anti-aliasing
+    MULTISAMPLESAMPLES = 14
+    /// set to 1 to require hardware acceleration, set to 0 to force software rendering;
+    /// defaults to allow either
+    ACCELERATED_VISUAL = 15
+    /// not used (deprecated)
+    RETAINED_BACKING = 16
+    /// OpenGL context major version
+    CONTEXT_MAJOR_VERSION = 17
+    /// OpenGL context minor version
+    CONTEXT_MINOR_VERSION = 18
+    /// deprecated: set SDL_GL_CONTEXT_PROFILE_MASK to SDL_GL_CONTEXT_PROFILE_ES to enable
+    /// instead
+    CONTEXT_EGL = 19
+    /// some combination of 0 or more of elements of the SDL_GLcontextFlag enumeration; defaults
+    /// to 0
+    CONTEXT_FLAGS = 20
+    /// type of GL context (Core, Compatibility, ES). See SDL_GLprofile; default value depends
+    /// on platform
+    CONTEXT_PROFILE_MASK = 21
+    /// OpenGL context sharing; defaults to 0
+    SHARE_WITH_CURRENT_CONTEXT = 22
+    /// requests sRGB capable visual; defaults to 0. (>= SDL 2.0.1)
+    FRAMEBUFFER_SRGB_CAPABLE = 23
+    /// sets context the release behavior; defaults to 1. (>= SDL 2.0.4)
+    CONTEXT_RELEASE_BEHAVIOR = 24
+    CONTEXT_RESET_NOTIFICATION = 25
+    CONTEXT_NO_ERROR = 26
+    FLOATBUFFERS = 27
+}
+
+/// SDL's `SDL_GLattr` for a `GlAttr`.
+pub(module) fn gl_attr_to_c(v: GlAttr) -> native::SDL_GLattr {
+    switch v {
+        case RED_SIZE {
+            return .SDL_GL_RED_SIZE
+        }
+        case GREEN_SIZE {
+            return .SDL_GL_GREEN_SIZE
+        }
+        case BLUE_SIZE {
+            return .SDL_GL_BLUE_SIZE
+        }
+        case ALPHA_SIZE {
+            return .SDL_GL_ALPHA_SIZE
+        }
+        case BUFFER_SIZE {
+            return .SDL_GL_BUFFER_SIZE
+        }
+        case DOUBLEBUFFER {
+            return .SDL_GL_DOUBLEBUFFER
+        }
+        case DEPTH_SIZE {
+            return .SDL_GL_DEPTH_SIZE
+        }
+        case STENCIL_SIZE {
+            return .SDL_GL_STENCIL_SIZE
+        }
+        case ACCUM_RED_SIZE {
+            return .SDL_GL_ACCUM_RED_SIZE
+        }
+        case ACCUM_GREEN_SIZE {
+            return .SDL_GL_ACCUM_GREEN_SIZE
+        }
+        case ACCUM_BLUE_SIZE {
+            return .SDL_GL_ACCUM_BLUE_SIZE
+        }
+        case ACCUM_ALPHA_SIZE {
+            return .SDL_GL_ACCUM_ALPHA_SIZE
+        }
+        case STEREO {
+            return .SDL_GL_STEREO
+        }
+        case MULTISAMPLEBUFFERS {
+            return .SDL_GL_MULTISAMPLEBUFFERS
+        }
+        case MULTISAMPLESAMPLES {
+            return .SDL_GL_MULTISAMPLESAMPLES
+        }
+        case ACCELERATED_VISUAL {
+            return .SDL_GL_ACCELERATED_VISUAL
+        }
+        case RETAINED_BACKING {
+            return .SDL_GL_RETAINED_BACKING
+        }
+        case CONTEXT_MAJOR_VERSION {
+            return .SDL_GL_CONTEXT_MAJOR_VERSION
+        }
+        case CONTEXT_MINOR_VERSION {
+            return .SDL_GL_CONTEXT_MINOR_VERSION
+        }
+        case CONTEXT_EGL {
+            return .SDL_GL_CONTEXT_EGL
+        }
+        case CONTEXT_FLAGS {
+            return .SDL_GL_CONTEXT_FLAGS
+        }
+        case CONTEXT_PROFILE_MASK {
+            return .SDL_GL_CONTEXT_PROFILE_MASK
+        }
+        case SHARE_WITH_CURRENT_CONTEXT {
+            return .SDL_GL_SHARE_WITH_CURRENT_CONTEXT
+        }
+        case FRAMEBUFFER_SRGB_CAPABLE {
+            return .SDL_GL_FRAMEBUFFER_SRGB_CAPABLE
+        }
+        case CONTEXT_RELEASE_BEHAVIOR {
+            return .SDL_GL_CONTEXT_RELEASE_BEHAVIOR
+        }
+        case CONTEXT_RESET_NOTIFICATION {
+            return .SDL_GL_CONTEXT_RESET_NOTIFICATION
+        }
+        case CONTEXT_NO_ERROR {
+            return .SDL_GL_CONTEXT_NO_ERROR
+        }
+        case FLOATBUFFERS {
+            return .SDL_GL_FLOATBUFFERS
+        }
+    }
+}
+
+/// The OpenGL profile `GlAttr::CONTEXT_PROFILE_MASK` asks for.
+pub enum GlProfile : i32 {
+    CORE = 1
+    COMPATIBILITY = 2
+    /// GLX_CONTEXT_ES2_PROFILE_BIT_EXT
+    ES = 4
+}
+
+/// `GlAttr::CONTEXT_FLAGS`'s flags.
+#[flags]
+pub enum GlContextFlag : i32 {
+    DEBUG = 0x1
+    FORWARD_COMPATIBLE = 0x2
+    ROBUST_ACCESS = 0x4
+    RESET_ISOLATION = 0x8
+}
+
+/// How a `Renderer` draws: `.{ .ACCELERATED, .PRESENTVSYNC }`.
+#[flags]
+pub enum RendererFlags : u32 {
+    /// The renderer is a software fallback
+    SOFTWARE = 0x1
+    /// The renderer uses hardware acceleration
+    ACCELERATED = 0x2
+    /// Present is synchronized with the refresh rate
+    PRESENTVSYNC = 0x4
+    /// The renderer supports rendering to texture
+    TARGETTEXTURE = 0x8
+}
+
+/// How a texture's pixels are changed: never, by `lock`, or by drawing to it.
+pub enum TextureAccess : i32 {
+    /// Changes rarely, not lockable
+    STATIC = 0
+    /// Changes frequently, lockable
+    STREAMING = 1
+    /// Texture can be used as a render target
+    TARGET = 2
+}
+
+/// How a texture is filtered when it is drawn at another size.
+pub enum ScaleMode : i32 {
+    /// nearest pixel sampling
+    NEAREST = 0
+    /// linear filtering
+    LINEAR = 1
+    /// anisotropic filtering
+    BEST = 2
+}
+
+/// SDL's `SDL_ScaleMode` for a `ScaleMode`.
+pub(module) fn scale_mode_to_c(v: ScaleMode) -> native::SDL_ScaleMode {
+    switch v {
+        case NEAREST {
+            return .SDL_ScaleModeNearest
+        }
+        case LINEAR {
+            return .SDL_ScaleModeLinear
+        }
+        case BEST {
+            return .SDL_ScaleModeBest
+        }
+    }
+}
+
+/// Which ways `Renderer::copy_ex` mirrors a texture.
+#[flags]
+pub enum Flip : i32 {
+    /// flip horizontally
+    HORIZONTAL = 0x1
+    /// flip vertically
+    VERTICAL = 0x2
+}
+
+/// How what is drawn is mixed with what is there.
+pub enum BlendMode : i32 {
+    /// no blending dstRGBA = srcRGBA
+    NONE = 0
+    /// alpha blending dstRGB = (srcRGB * srcA) + (dstRGB * (1-srcA)) dstA = srcA + (dstA *
+    /// (1-srcA))
+    BLEND = 1
+    /// additive blending dstRGB = (srcRGB * srcA) + dstRGB dstA = dstA
+    ADD = 2
+    /// color modulate dstRGB = srcRGB * dstRGB dstA = dstA
+    MOD = 4
+    /// color multiply dstRGB = (srcRGB * dstRGB) + (dstRGB * (1-srcA)) dstA = dstA
+    MUL = 8
+    INVALID = 2147483647
+}
+
+/// SDL's `SDL_BlendMode` for a `BlendMode`.
+pub(module) fn blend_mode_to_c(v: BlendMode) -> native::SDL_BlendMode {
+    switch v {
+        case NONE {
+            return .SDL_BLENDMODE_NONE
+        }
+        case BLEND {
+            return .SDL_BLENDMODE_BLEND
+        }
+        case ADD {
+            return .SDL_BLENDMODE_ADD
+        }
+        case MOD {
+            return .SDL_BLENDMODE_MOD
+        }
+        case MUL {
+            return .SDL_BLENDMODE_MUL
+        }
+        case INVALID {
+            return .SDL_BLENDMODE_INVALID
+        }
+    }
+}
+
+/// How a pixel is laid out in memory. `RGBA32` and its kind name the bytes in order, whatever
+/// the machine's byte order.
+pub enum PixelFormat : u32 {
+    UNKNOWN = 0
+    INDEX1LSB = 286261504
+    INDEX1MSB = 287310080
+    INDEX2LSB = 470811136
+    INDEX2MSB = 471859712
+    INDEX4LSB = 303039488
+    INDEX4MSB = 304088064
+    INDEX8 = 318769153
+    RGB332 = 336660481
+    SDL_PACKEDLAYOUT_332 = 1
+    XRGB4444 = 353504258
+    SDL_PACKEDLAYOUT_4444 = 2
+    XBGR4444 = 357698562
+    XRGB1555 = 353570562
+    SDL_PACKEDLAYOUT_1555 = 3
+    XBGR1555 = 357764866
+    ARGB4444 = 355602434
+    RGBA4444 = 356651010
+    ABGR4444 = 359796738
+    BGRA4444 = 360845314
+    ARGB1555 = 355667970
+    RGBA5551 = 356782082
+    SDL_PACKEDLAYOUT_5551 = 4
+    ABGR1555 = 359862274
+    BGRA5551 = 360976386
+    RGB565 = 353701890
+    SDL_PACKEDLAYOUT_565 = 5
+    BGR565 = 357896194
+    RGB24 = 386930691
+    BGR24 = 390076419
+    XRGB8888 = 370546692
+    SDL_PACKEDLAYOUT_8888 = 6
+    RGBX8888 = 371595268
+    XBGR8888 = 374740996
+    BGRX8888 = 375789572
+    ARGB8888 = 372645892
+    RGBA8888 = 373694468
+    ABGR8888 = 376840196
+    BGRA8888 = 377888772
+    ARGB2101010 = 372711428
+    SDL_PACKEDLAYOUT_2101010 = 7
+    /// Planar mode: Y + V + U (3 planes)
+    YV12 = 842094169
+    /// Planar mode: Y + U + V (3 planes)
+    IYUV = 1448433993
+    /// Packed mode: Y0+U0+Y1+V0 (1 plane)
+    YUY2 = 844715353
+    /// Packed mode: U0+Y0+V0+Y1 (1 plane)
+    UYVY = 1498831189
+    /// Packed mode: Y0+V0+Y1+U0 (1 plane)
+    YVYU = 1431918169
+    /// Planar mode: Y + U/V interleaved (2 planes)
+    NV12 = 842094158
+    /// Planar mode: Y + V/U interleaved (2 planes)
+    NV21 = 825382478
+    /// Android video texture format
+    EXTERNAL_OES = 542328143
+}
+
+/// A cursor the system draws.
+pub enum SystemCursor : i32 {
+    /// Arrow
+    ARROW = 0
+    /// I-beam
+    IBEAM = 1
+    /// Wait
+    WAIT = 2
+    /// Crosshair
+    CROSSHAIR = 3
+    /// Small wait cursor (or Wait if not available)
+    WAITARROW = 4
+    /// Double arrow pointing northwest and southeast
+    SIZENWSE = 5
+    /// Double arrow pointing northeast and southwest
+    SIZENESW = 6
+    /// Double arrow pointing west and east
+    SIZEWE = 7
+    /// Double arrow pointing north and south
+    SIZENS = 8
+    /// Four pointed arrow pointing north, south, east, and west
+    SIZEALL = 9
+    /// Slashed circle or crossbones
+    NO = 10
+    /// Hand
+    HAND = 11
+}
+
+/// SDL's `SDL_SystemCursor` for a `SystemCursor`.
+pub(module) fn system_cursor_to_c(v: SystemCursor) -> native::SDL_SystemCursor {
+    switch v {
+        case ARROW {
+            return .SDL_SYSTEM_CURSOR_ARROW
+        }
+        case IBEAM {
+            return .SDL_SYSTEM_CURSOR_IBEAM
+        }
+        case WAIT {
+            return .SDL_SYSTEM_CURSOR_WAIT
+        }
+        case CROSSHAIR {
+            return .SDL_SYSTEM_CURSOR_CROSSHAIR
+        }
+        case WAITARROW {
+            return .SDL_SYSTEM_CURSOR_WAITARROW
+        }
+        case SIZENWSE {
+            return .SDL_SYSTEM_CURSOR_SIZENWSE
+        }
+        case SIZENESW {
+            return .SDL_SYSTEM_CURSOR_SIZENESW
+        }
+        case SIZEWE {
+            return .SDL_SYSTEM_CURSOR_SIZEWE
+        }
+        case SIZENS {
+            return .SDL_SYSTEM_CURSOR_SIZENS
+        }
+        case SIZEALL {
+            return .SDL_SYSTEM_CURSOR_SIZEALL
+        }
+        case NO {
+            return .SDL_SYSTEM_CURSOR_NO
+        }
+        case HAND {
+            return .SDL_SYSTEM_CURSOR_HAND
+        }
+    }
+}
+
+/// A mouse button.
+pub enum MouseButton : u8 {
+    LEFT = 1
+    MIDDLE = 2
+    RIGHT = 3
+    X1 = 4
+    X2 = 5
+}
+
+/// The mouse buttons held, as `mouse_state` and a motion event give them.
+#[flags]
+pub enum MouseButtons : u32 {
+    LEFT = 0x1
+    MIDDLE = 0x2
+    RIGHT = 0x4
+    X1 = 0x8
+    X2 = 0x10
+}
+
+/// Whether a wheel event's numbers are as the user turned it, or flipped by the system's
+/// "natural" scrolling.
+pub enum MouseWheelDirection : u32 {
+    /// The scroll direction is normal
+    NORMAL = 0
+    /// The scroll direction is flipped / natural
+    FLIPPED = 1
+}
+
+/// Which ways a joystick's hat is pushed; none of them is centred.
+#[flags]
+pub enum Hat : u8 {
+    UP = 0x1
+    RIGHT = 0x2
+    DOWN = 0x4
+    LEFT = 0x8
+}
+
+/// What kind of device a joystick is.
+pub enum JoystickType : i32 {
+    UNKNOWN = 0
+    GAMECONTROLLER = 1
+    WHEEL = 2
+    ARCADE_STICK = 3
+    FLIGHT_STICK = 4
+    DANCE_PAD = 5
+    GUITAR = 6
+    DRUM_KIT = 7
+    ARCADE_PAD = 8
+    THROTTLE = 9
+}
+
+/// How charged a joystick's battery is.
+pub enum PowerLevel : i32 {
+    UNKNOWN = -1
+    EMPTY = 0
+    LOW = 1
+    MEDIUM = 2
+    FULL = 3
+    WIRED = 4
+    MAX = 5
+}
+
+/// Which controller a game controller is.
+pub enum ControllerType : i32 {
+    UNKNOWN = 0
+    XBOX360 = 1
+    XBOXONE = 2
+    PS3 = 3
+    PS4 = 4
+    NINTENDO_SWITCH_PRO = 5
+    VIRTUAL = 6
+    PS5 = 7
+    AMAZON_LUNA = 8
+    GOOGLE_STADIA = 9
+    NVIDIA_SHIELD = 10
+    NINTENDO_SWITCH_JOYCON_LEFT = 11
+    NINTENDO_SWITCH_JOYCON_RIGHT = 12
+    NINTENDO_SWITCH_JOYCON_PAIR = 13
+    MAX = 14
+}
+
+/// SDL's `SDL_GameControllerType` for a `ControllerType`.
+pub(module) fn controller_type_to_c(v: ControllerType) -> native::SDL_GameControllerType {
+    switch v {
+        case UNKNOWN {
+            return .SDL_CONTROLLER_TYPE_UNKNOWN
+        }
+        case XBOX360 {
+            return .SDL_CONTROLLER_TYPE_XBOX360
+        }
+        case XBOXONE {
+            return .SDL_CONTROLLER_TYPE_XBOXONE
+        }
+        case PS3 {
+            return .SDL_CONTROLLER_TYPE_PS3
+        }
+        case PS4 {
+            return .SDL_CONTROLLER_TYPE_PS4
+        }
+        case NINTENDO_SWITCH_PRO {
+            return .SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO
+        }
+        case VIRTUAL {
+            return .SDL_CONTROLLER_TYPE_VIRTUAL
+        }
+        case PS5 {
+            return .SDL_CONTROLLER_TYPE_PS5
+        }
+        case AMAZON_LUNA {
+            return .SDL_CONTROLLER_TYPE_AMAZON_LUNA
+        }
+        case GOOGLE_STADIA {
+            return .SDL_CONTROLLER_TYPE_GOOGLE_STADIA
+        }
+        case NVIDIA_SHIELD {
+            return .SDL_CONTROLLER_TYPE_NVIDIA_SHIELD
+        }
+        case NINTENDO_SWITCH_JOYCON_LEFT {
+            return .SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_LEFT
+        }
+        case NINTENDO_SWITCH_JOYCON_RIGHT {
+            return .SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT
+        }
+        case NINTENDO_SWITCH_JOYCON_PAIR {
+            return .SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR
+        }
+        case MAX {
+            return .SDL_CONTROLLER_TYPE_MAX
+        }
+    }
+}
+
+/// A game controller's button, by where it is on an Xbox controller: `A` is the bottom face
+/// button on every controller.
+pub enum ControllerButton : i32 {
+    INVALID = -1
+    A = 0
+    B = 1
+    X = 2
+    Y = 3
+    BACK = 4
+    GUIDE = 5
+    START = 6
+    LEFTSTICK = 7
+    RIGHTSTICK = 8
+    LEFTSHOULDER = 9
+    RIGHTSHOULDER = 10
+    DPAD_UP = 11
+    DPAD_DOWN = 12
+    DPAD_LEFT = 13
+    DPAD_RIGHT = 14
+    MISC1 = 15
+    PADDLE1 = 16
+    PADDLE2 = 17
+    PADDLE3 = 18
+    PADDLE4 = 19
+    TOUCHPAD = 20
+}
+
+/// SDL's `SDL_GameControllerButton` for a `ControllerButton`.
+pub(module) fn controller_button_to_c(v: ControllerButton) -> native::SDL_GameControllerButton {
+    switch v {
+        case INVALID {
+            return .SDL_CONTROLLER_BUTTON_INVALID
+        }
+        case A {
+            return .SDL_CONTROLLER_BUTTON_A
+        }
+        case B {
+            return .SDL_CONTROLLER_BUTTON_B
+        }
+        case X {
+            return .SDL_CONTROLLER_BUTTON_X
+        }
+        case Y {
+            return .SDL_CONTROLLER_BUTTON_Y
+        }
+        case BACK {
+            return .SDL_CONTROLLER_BUTTON_BACK
+        }
+        case GUIDE {
+            return .SDL_CONTROLLER_BUTTON_GUIDE
+        }
+        case START {
+            return .SDL_CONTROLLER_BUTTON_START
+        }
+        case LEFTSTICK {
+            return .SDL_CONTROLLER_BUTTON_LEFTSTICK
+        }
+        case RIGHTSTICK {
+            return .SDL_CONTROLLER_BUTTON_RIGHTSTICK
+        }
+        case LEFTSHOULDER {
+            return .SDL_CONTROLLER_BUTTON_LEFTSHOULDER
+        }
+        case RIGHTSHOULDER {
+            return .SDL_CONTROLLER_BUTTON_RIGHTSHOULDER
+        }
+        case DPAD_UP {
+            return .SDL_CONTROLLER_BUTTON_DPAD_UP
+        }
+        case DPAD_DOWN {
+            return .SDL_CONTROLLER_BUTTON_DPAD_DOWN
+        }
+        case DPAD_LEFT {
+            return .SDL_CONTROLLER_BUTTON_DPAD_LEFT
+        }
+        case DPAD_RIGHT {
+            return .SDL_CONTROLLER_BUTTON_DPAD_RIGHT
+        }
+        case MISC1 {
+            return .SDL_CONTROLLER_BUTTON_MISC1
+        }
+        case PADDLE1 {
+            return .SDL_CONTROLLER_BUTTON_PADDLE1
+        }
+        case PADDLE2 {
+            return .SDL_CONTROLLER_BUTTON_PADDLE2
+        }
+        case PADDLE3 {
+            return .SDL_CONTROLLER_BUTTON_PADDLE3
+        }
+        case PADDLE4 {
+            return .SDL_CONTROLLER_BUTTON_PADDLE4
+        }
+        case TOUCHPAD {
+            return .SDL_CONTROLLER_BUTTON_TOUCHPAD
+        }
+    }
+}
+
+/// A game controller's stick axis or trigger.
+pub enum ControllerAxis : i32 {
+    INVALID = -1
+    LEFTX = 0
+    LEFTY = 1
+    RIGHTX = 2
+    RIGHTY = 3
+    TRIGGERLEFT = 4
+    TRIGGERRIGHT = 5
+}
+
+/// SDL's `SDL_GameControllerAxis` for a `ControllerAxis`.
+pub(module) fn controller_axis_to_c(v: ControllerAxis) -> native::SDL_GameControllerAxis {
+    switch v {
+        case INVALID {
+            return .SDL_CONTROLLER_AXIS_INVALID
+        }
+        case LEFTX {
+            return .SDL_CONTROLLER_AXIS_LEFTX
+        }
+        case LEFTY {
+            return .SDL_CONTROLLER_AXIS_LEFTY
+        }
+        case RIGHTX {
+            return .SDL_CONTROLLER_AXIS_RIGHTX
+        }
+        case RIGHTY {
+            return .SDL_CONTROLLER_AXIS_RIGHTY
+        }
+        case TRIGGERLEFT {
+            return .SDL_CONTROLLER_AXIS_TRIGGERLEFT
+        }
+        case TRIGGERRIGHT {
+            return .SDL_CONTROLLER_AXIS_TRIGGERRIGHT
+        }
+    }
+}
+
+/// A sensor a game controller may have.
+pub enum SensorType : i32 {
+    /// Returned for an invalid sensor
+    INVALID = -1
+    /// Unknown sensor type
+    UNKNOWN = 0
+    /// Accelerometer
+    ACCEL = 1
+    /// Gyroscope
+    GYRO = 2
+    /// Accelerometer for left Joy-Con controller and Wii nunchuk
+    ACCEL_L = 3
+    /// Gyroscope for left Joy-Con controller
+    GYRO_L = 4
+    /// Accelerometer for right Joy-Con controller
+    ACCEL_R = 5
+    /// Gyroscope for right Joy-Con controller
+    GYRO_R = 6
+}
+
+/// SDL's `SDL_SensorType` for a `SensorType`.
+pub(module) fn sensor_type_to_c(v: SensorType) -> native::SDL_SensorType {
+    switch v {
+        case INVALID {
+            return .SDL_SENSOR_INVALID
+        }
+        case UNKNOWN {
+            return .SDL_SENSOR_UNKNOWN
+        }
+        case ACCEL {
+            return .SDL_SENSOR_ACCEL
+        }
+        case GYRO {
+            return .SDL_SENSOR_GYRO
+        }
+        case ACCEL_L {
+            return .SDL_SENSOR_ACCEL_L
+        }
+        case GYRO_L {
+            return .SDL_SENSOR_GYRO_L
+        }
+        case ACCEL_R {
+            return .SDL_SENSOR_ACCEL_R
+        }
+        case GYRO_R {
+            return .SDL_SENSOR_GYRO_R
+        }
+    }
+}
+
+/// How an audio sample is stored: `LSB` little-endian, the byte order of every system Dazzle
+/// builds for, `MSB` big-endian.
+pub enum AudioFormat : u16 {
+    /// Unsigned 8-bit samples
+    U8 = 8
+    /// Signed 8-bit samples
+    S8 = 32776
+    /// Unsigned 16-bit samples
+    U16LSB = 16
+    /// Signed 16-bit samples
+    S16LSB = 32784
+    /// As above, but big-endian byte order
+    U16MSB = 4112
+    /// As above, but big-endian byte order
+    S16MSB = 36880
+    /// 32-bit integer samples
+    S32LSB = 32800
+    /// As above, but big-endian byte order
+    S32MSB = 36896
+    /// 32-bit floating point samples
+    F32LSB = 33056
+    /// As above, but big-endian byte order
+    F32MSB = 37152
+}
+
+/// Whether an audio device is playing.
+pub enum AudioStatus : i32 {
+    STOPPED = 0
+    PLAYING = 1
+    PAUSED = 2
+}
+
+/// Whether the machine runs on a battery, and whether it charges.
+pub enum PowerState : i32 {
+    /// cannot determine power status
+    UNKNOWN = 0
+    /// Not plugged in, running on the battery
+    ON_BATTERY = 1
+    /// Plugged in, no battery available
+    NO_BATTERY = 2
+    /// Plugged in, charging battery
+    CHARGING = 3
+    /// Plugged in, battery charged
+    CHARGED = 4
+}
+
+/// The icon `show_message_box` gives its box.
+pub enum MessageBoxKind : u32 {
+    /// error dialog
+    ERROR = 16
+    /// warning dialog
+    WARNING = 32
+    /// informational dialog
+    INFORMATION = 64
+}
+
+/// What a key types in the user's layout: on a French keyboard the key `Scancode::Q` is
+/// `Keycode::A`. A letter or other character is its code point, lower case, so a code
+/// may be one SDL has no name for; `.ESCAPE` and the rest are SDL's names.
+pub struct Keycode {
+    pub value: i32
+
+    pub const UNKNOWN: Keycode = Keycode{ value: 0 }
+    pub const RETURN: Keycode = Keycode{ value: 13 }
+    pub const ESCAPE: Keycode = Keycode{ value: 27 }
+    pub const BACKSPACE: Keycode = Keycode{ value: 8 }
+    pub const TAB: Keycode = Keycode{ value: 9 }
+    pub const SPACE: Keycode = Keycode{ value: 32 }
+    pub const EXCLAIM: Keycode = Keycode{ value: 33 }
+    pub const QUOTEDBL: Keycode = Keycode{ value: 34 }
+    pub const HASH: Keycode = Keycode{ value: 35 }
+    pub const PERCENT: Keycode = Keycode{ value: 37 }
+    pub const DOLLAR: Keycode = Keycode{ value: 36 }
+    pub const AMPERSAND: Keycode = Keycode{ value: 38 }
+    pub const QUOTE: Keycode = Keycode{ value: 39 }
+    pub const LEFTPAREN: Keycode = Keycode{ value: 40 }
+    pub const RIGHTPAREN: Keycode = Keycode{ value: 41 }
+    pub const ASTERISK: Keycode = Keycode{ value: 42 }
+    pub const PLUS: Keycode = Keycode{ value: 43 }
+    pub const COMMA: Keycode = Keycode{ value: 44 }
+    pub const MINUS: Keycode = Keycode{ value: 45 }
+    pub const PERIOD: Keycode = Keycode{ value: 46 }
+    pub const SLASH: Keycode = Keycode{ value: 47 }
+    pub const DIGIT_0: Keycode = Keycode{ value: 48 }
+    pub const DIGIT_1: Keycode = Keycode{ value: 49 }
+    pub const DIGIT_2: Keycode = Keycode{ value: 50 }
+    pub const DIGIT_3: Keycode = Keycode{ value: 51 }
+    pub const DIGIT_4: Keycode = Keycode{ value: 52 }
+    pub const DIGIT_5: Keycode = Keycode{ value: 53 }
+    pub const DIGIT_6: Keycode = Keycode{ value: 54 }
+    pub const DIGIT_7: Keycode = Keycode{ value: 55 }
+    pub const DIGIT_8: Keycode = Keycode{ value: 56 }
+    pub const DIGIT_9: Keycode = Keycode{ value: 57 }
+    pub const COLON: Keycode = Keycode{ value: 58 }
+    pub const SEMICOLON: Keycode = Keycode{ value: 59 }
+    pub const LESS: Keycode = Keycode{ value: 60 }
+    pub const EQUALS: Keycode = Keycode{ value: 61 }
+    pub const GREATER: Keycode = Keycode{ value: 62 }
+    pub const QUESTION: Keycode = Keycode{ value: 63 }
+    pub const AT: Keycode = Keycode{ value: 64 }
+    pub const LEFTBRACKET: Keycode = Keycode{ value: 91 }
+    pub const BACKSLASH: Keycode = Keycode{ value: 92 }
+    pub const RIGHTBRACKET: Keycode = Keycode{ value: 93 }
+    pub const CARET: Keycode = Keycode{ value: 94 }
+    pub const UNDERSCORE: Keycode = Keycode{ value: 95 }
+    pub const BACKQUOTE: Keycode = Keycode{ value: 96 }
+    pub const A: Keycode = Keycode{ value: 97 }
+    pub const B: Keycode = Keycode{ value: 98 }
+    pub const C: Keycode = Keycode{ value: 99 }
+    pub const D: Keycode = Keycode{ value: 100 }
+    pub const E: Keycode = Keycode{ value: 101 }
+    pub const F: Keycode = Keycode{ value: 102 }
+    pub const G: Keycode = Keycode{ value: 103 }
+    pub const H: Keycode = Keycode{ value: 104 }
+    pub const I: Keycode = Keycode{ value: 105 }
+    pub const J: Keycode = Keycode{ value: 106 }
+    pub const K: Keycode = Keycode{ value: 107 }
+    pub const L: Keycode = Keycode{ value: 108 }
+    pub const M: Keycode = Keycode{ value: 109 }
+    pub const N: Keycode = Keycode{ value: 110 }
+    pub const O: Keycode = Keycode{ value: 111 }
+    pub const P: Keycode = Keycode{ value: 112 }
+    pub const Q: Keycode = Keycode{ value: 113 }
+    pub const R: Keycode = Keycode{ value: 114 }
+    pub const S: Keycode = Keycode{ value: 115 }
+    pub const T: Keycode = Keycode{ value: 116 }
+    pub const U: Keycode = Keycode{ value: 117 }
+    pub const V: Keycode = Keycode{ value: 118 }
+    pub const W: Keycode = Keycode{ value: 119 }
+    pub const X: Keycode = Keycode{ value: 120 }
+    pub const Y: Keycode = Keycode{ value: 121 }
+    pub const Z: Keycode = Keycode{ value: 122 }
+    pub const CAPSLOCK: Keycode = Keycode{ value: 1073741881 }
+    pub const F1: Keycode = Keycode{ value: 1073741882 }
+    pub const F2: Keycode = Keycode{ value: 1073741883 }
+    pub const F3: Keycode = Keycode{ value: 1073741884 }
+    pub const F4: Keycode = Keycode{ value: 1073741885 }
+    pub const F5: Keycode = Keycode{ value: 1073741886 }
+    pub const F6: Keycode = Keycode{ value: 1073741887 }
+    pub const F7: Keycode = Keycode{ value: 1073741888 }
+    pub const F8: Keycode = Keycode{ value: 1073741889 }
+    pub const F9: Keycode = Keycode{ value: 1073741890 }
+    pub const F10: Keycode = Keycode{ value: 1073741891 }
+    pub const F11: Keycode = Keycode{ value: 1073741892 }
+    pub const F12: Keycode = Keycode{ value: 1073741893 }
+    pub const PRINTSCREEN: Keycode = Keycode{ value: 1073741894 }
+    pub const SCROLLLOCK: Keycode = Keycode{ value: 1073741895 }
+    pub const PAUSE: Keycode = Keycode{ value: 1073741896 }
+    pub const INSERT: Keycode = Keycode{ value: 1073741897 }
+    pub const HOME: Keycode = Keycode{ value: 1073741898 }
+    pub const PAGEUP: Keycode = Keycode{ value: 1073741899 }
+    pub const DELETE: Keycode = Keycode{ value: 127 }
+    pub const END: Keycode = Keycode{ value: 1073741901 }
+    pub const PAGEDOWN: Keycode = Keycode{ value: 1073741902 }
+    pub const RIGHT: Keycode = Keycode{ value: 1073741903 }
+    pub const LEFT: Keycode = Keycode{ value: 1073741904 }
+    pub const DOWN: Keycode = Keycode{ value: 1073741905 }
+    pub const UP: Keycode = Keycode{ value: 1073741906 }
+    pub const NUMLOCKCLEAR: Keycode = Keycode{ value: 1073741907 }
+    pub const KP_DIVIDE: Keycode = Keycode{ value: 1073741908 }
+    pub const KP_MULTIPLY: Keycode = Keycode{ value: 1073741909 }
+    pub const KP_MINUS: Keycode = Keycode{ value: 1073741910 }
+    pub const KP_PLUS: Keycode = Keycode{ value: 1073741911 }
+    pub const KP_ENTER: Keycode = Keycode{ value: 1073741912 }
+    pub const KP_1: Keycode = Keycode{ value: 1073741913 }
+    pub const KP_2: Keycode = Keycode{ value: 1073741914 }
+    pub const KP_3: Keycode = Keycode{ value: 1073741915 }
+    pub const KP_4: Keycode = Keycode{ value: 1073741916 }
+    pub const KP_5: Keycode = Keycode{ value: 1073741917 }
+    pub const KP_6: Keycode = Keycode{ value: 1073741918 }
+    pub const KP_7: Keycode = Keycode{ value: 1073741919 }
+    pub const KP_8: Keycode = Keycode{ value: 1073741920 }
+    pub const KP_9: Keycode = Keycode{ value: 1073741921 }
+    pub const KP_0: Keycode = Keycode{ value: 1073741922 }
+    pub const KP_PERIOD: Keycode = Keycode{ value: 1073741923 }
+    pub const APPLICATION: Keycode = Keycode{ value: 1073741925 }
+    pub const POWER: Keycode = Keycode{ value: 1073741926 }
+    pub const KP_EQUALS: Keycode = Keycode{ value: 1073741927 }
+    pub const F13: Keycode = Keycode{ value: 1073741928 }
+    pub const F14: Keycode = Keycode{ value: 1073741929 }
+    pub const F15: Keycode = Keycode{ value: 1073741930 }
+    pub const F16: Keycode = Keycode{ value: 1073741931 }
+    pub const F17: Keycode = Keycode{ value: 1073741932 }
+    pub const F18: Keycode = Keycode{ value: 1073741933 }
+    pub const F19: Keycode = Keycode{ value: 1073741934 }
+    pub const F20: Keycode = Keycode{ value: 1073741935 }
+    pub const F21: Keycode = Keycode{ value: 1073741936 }
+    pub const F22: Keycode = Keycode{ value: 1073741937 }
+    pub const F23: Keycode = Keycode{ value: 1073741938 }
+    pub const F24: Keycode = Keycode{ value: 1073741939 }
+    pub const EXECUTE: Keycode = Keycode{ value: 1073741940 }
+    pub const HELP: Keycode = Keycode{ value: 1073741941 }
+    pub const MENU: Keycode = Keycode{ value: 1073741942 }
+    pub const SELECT: Keycode = Keycode{ value: 1073741943 }
+    pub const STOP: Keycode = Keycode{ value: 1073741944 }
+    pub const AGAIN: Keycode = Keycode{ value: 1073741945 }
+    pub const UNDO: Keycode = Keycode{ value: 1073741946 }
+    pub const CUT: Keycode = Keycode{ value: 1073741947 }
+    pub const COPY: Keycode = Keycode{ value: 1073741948 }
+    pub const PASTE: Keycode = Keycode{ value: 1073741949 }
+    pub const FIND: Keycode = Keycode{ value: 1073741950 }
+    pub const MUTE: Keycode = Keycode{ value: 1073741951 }
+    pub const VOLUMEUP: Keycode = Keycode{ value: 1073741952 }
+    pub const VOLUMEDOWN: Keycode = Keycode{ value: 1073741953 }
+    pub const KP_COMMA: Keycode = Keycode{ value: 1073741957 }
+    pub const KP_EQUALSAS400: Keycode = Keycode{ value: 1073741958 }
+    pub const ALTERASE: Keycode = Keycode{ value: 1073741977 }
+    pub const SYSREQ: Keycode = Keycode{ value: 1073741978 }
+    pub const CANCEL: Keycode = Keycode{ value: 1073741979 }
+    pub const CLEAR: Keycode = Keycode{ value: 1073741980 }
+    pub const PRIOR: Keycode = Keycode{ value: 1073741981 }
+    pub const RETURN2: Keycode = Keycode{ value: 1073741982 }
+    pub const SEPARATOR: Keycode = Keycode{ value: 1073741983 }
+    pub const OUT: Keycode = Keycode{ value: 1073741984 }
+    pub const OPER: Keycode = Keycode{ value: 1073741985 }
+    pub const CLEARAGAIN: Keycode = Keycode{ value: 1073741986 }
+    pub const CRSEL: Keycode = Keycode{ value: 1073741987 }
+    pub const EXSEL: Keycode = Keycode{ value: 1073741988 }
+    pub const KP_00: Keycode = Keycode{ value: 1073742000 }
+    pub const KP_000: Keycode = Keycode{ value: 1073742001 }
+    pub const THOUSANDSSEPARATOR: Keycode = Keycode{ value: 1073742002 }
+    pub const DECIMALSEPARATOR: Keycode = Keycode{ value: 1073742003 }
+    pub const CURRENCYUNIT: Keycode = Keycode{ value: 1073742004 }
+    pub const CURRENCYSUBUNIT: Keycode = Keycode{ value: 1073742005 }
+    pub const KP_LEFTPAREN: Keycode = Keycode{ value: 1073742006 }
+    pub const KP_RIGHTPAREN: Keycode = Keycode{ value: 1073742007 }
+    pub const KP_LEFTBRACE: Keycode = Keycode{ value: 1073742008 }
+    pub const KP_RIGHTBRACE: Keycode = Keycode{ value: 1073742009 }
+    pub const KP_TAB: Keycode = Keycode{ value: 1073742010 }
+    pub const KP_BACKSPACE: Keycode = Keycode{ value: 1073742011 }
+    pub const KP_A: Keycode = Keycode{ value: 1073742012 }
+    pub const KP_B: Keycode = Keycode{ value: 1073742013 }
+    pub const KP_C: Keycode = Keycode{ value: 1073742014 }
+    pub const KP_D: Keycode = Keycode{ value: 1073742015 }
+    pub const KP_E: Keycode = Keycode{ value: 1073742016 }
+    pub const KP_F: Keycode = Keycode{ value: 1073742017 }
+    pub const KP_XOR: Keycode = Keycode{ value: 1073742018 }
+    pub const KP_POWER: Keycode = Keycode{ value: 1073742019 }
+    pub const KP_PERCENT: Keycode = Keycode{ value: 1073742020 }
+    pub const KP_LESS: Keycode = Keycode{ value: 1073742021 }
+    pub const KP_GREATER: Keycode = Keycode{ value: 1073742022 }
+    pub const KP_AMPERSAND: Keycode = Keycode{ value: 1073742023 }
+    pub const KP_DBLAMPERSAND: Keycode = Keycode{ value: 1073742024 }
+    pub const KP_VERTICALBAR: Keycode = Keycode{ value: 1073742025 }
+    pub const KP_DBLVERTICALBAR: Keycode = Keycode{ value: 1073742026 }
+    pub const KP_COLON: Keycode = Keycode{ value: 1073742027 }
+    pub const KP_HASH: Keycode = Keycode{ value: 1073742028 }
+    pub const KP_SPACE: Keycode = Keycode{ value: 1073742029 }
+    pub const KP_AT: Keycode = Keycode{ value: 1073742030 }
+    pub const KP_EXCLAM: Keycode = Keycode{ value: 1073742031 }
+    pub const KP_MEMSTORE: Keycode = Keycode{ value: 1073742032 }
+    pub const KP_MEMRECALL: Keycode = Keycode{ value: 1073742033 }
+    pub const KP_MEMCLEAR: Keycode = Keycode{ value: 1073742034 }
+    pub const KP_MEMADD: Keycode = Keycode{ value: 1073742035 }
+    pub const KP_MEMSUBTRACT: Keycode = Keycode{ value: 1073742036 }
+    pub const KP_MEMMULTIPLY: Keycode = Keycode{ value: 1073742037 }
+    pub const KP_MEMDIVIDE: Keycode = Keycode{ value: 1073742038 }
+    pub const KP_PLUSMINUS: Keycode = Keycode{ value: 1073742039 }
+    pub const KP_CLEAR: Keycode = Keycode{ value: 1073742040 }
+    pub const KP_CLEARENTRY: Keycode = Keycode{ value: 1073742041 }
+    pub const KP_BINARY: Keycode = Keycode{ value: 1073742042 }
+    pub const KP_OCTAL: Keycode = Keycode{ value: 1073742043 }
+    pub const KP_DECIMAL: Keycode = Keycode{ value: 1073742044 }
+    pub const KP_HEXADECIMAL: Keycode = Keycode{ value: 1073742045 }
+    pub const LCTRL: Keycode = Keycode{ value: 1073742048 }
+    pub const LSHIFT: Keycode = Keycode{ value: 1073742049 }
+    pub const LALT: Keycode = Keycode{ value: 1073742050 }
+    pub const LGUI: Keycode = Keycode{ value: 1073742051 }
+    pub const RCTRL: Keycode = Keycode{ value: 1073742052 }
+    pub const RSHIFT: Keycode = Keycode{ value: 1073742053 }
+    pub const RALT: Keycode = Keycode{ value: 1073742054 }
+    pub const RGUI: Keycode = Keycode{ value: 1073742055 }
+    pub const MODE: Keycode = Keycode{ value: 1073742081 }
+    pub const AUDIONEXT: Keycode = Keycode{ value: 1073742082 }
+    pub const AUDIOPREV: Keycode = Keycode{ value: 1073742083 }
+    pub const AUDIOSTOP: Keycode = Keycode{ value: 1073742084 }
+    pub const AUDIOPLAY: Keycode = Keycode{ value: 1073742085 }
+    pub const AUDIOMUTE: Keycode = Keycode{ value: 1073742086 }
+    pub const MEDIASELECT: Keycode = Keycode{ value: 1073742087 }
+    pub const WWW: Keycode = Keycode{ value: 1073742088 }
+    pub const MAIL: Keycode = Keycode{ value: 1073742089 }
+    pub const CALCULATOR: Keycode = Keycode{ value: 1073742090 }
+    pub const COMPUTER: Keycode = Keycode{ value: 1073742091 }
+    pub const AC_SEARCH: Keycode = Keycode{ value: 1073742092 }
+    pub const AC_HOME: Keycode = Keycode{ value: 1073742093 }
+    pub const AC_BACK: Keycode = Keycode{ value: 1073742094 }
+    pub const AC_FORWARD: Keycode = Keycode{ value: 1073742095 }
+    pub const AC_STOP: Keycode = Keycode{ value: 1073742096 }
+    pub const AC_REFRESH: Keycode = Keycode{ value: 1073742097 }
+    pub const AC_BOOKMARKS: Keycode = Keycode{ value: 1073742098 }
+    pub const BRIGHTNESSDOWN: Keycode = Keycode{ value: 1073742099 }
+    pub const BRIGHTNESSUP: Keycode = Keycode{ value: 1073742100 }
+    pub const DISPLAYSWITCH: Keycode = Keycode{ value: 1073742101 }
+    pub const KBDILLUMTOGGLE: Keycode = Keycode{ value: 1073742102 }
+    pub const KBDILLUMDOWN: Keycode = Keycode{ value: 1073742103 }
+    pub const KBDILLUMUP: Keycode = Keycode{ value: 1073742104 }
+    pub const EJECT: Keycode = Keycode{ value: 1073742105 }
+    pub const SLEEP: Keycode = Keycode{ value: 1073742106 }
+    pub const APP1: Keycode = Keycode{ value: 1073742107 }
+    pub const APP2: Keycode = Keycode{ value: 1073742108 }
+    pub const AUDIOREWIND: Keycode = Keycode{ value: 1073742109 }
+    pub const AUDIOFASTFORWARD: Keycode = Keycode{ value: 1073742110 }
+    pub const SOFTLEFT: Keycode = Keycode{ value: 1073742111 }
+    pub const SOFTRIGHT: Keycode = Keycode{ value: 1073742112 }
+    pub const CALL: Keycode = Keycode{ value: 1073742113 }
+    pub const ENDCALL: Keycode = Keycode{ value: 1073742114 }
+}
+
+impl Eq for Keycode {
+    fn eq(&self, rhs: &Keycode) -> bool {
+        return value == rhs.value
+    }
+}
+
+impl Hash for Keycode {
+    fn hash(&self) -> u64 {
+        return value.hash()
+    }
+}

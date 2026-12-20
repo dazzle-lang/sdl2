@@ -1,0 +1,70 @@
+// A square the arrow keys move, a texture drawn from a surface of the program's own, and the
+// mouse's position: SDL's window, renderer, keyboard and events. Escape, or closing the
+// window, quits.
+
+fn main() {
+    sdl::init(.{ .VIDEO }) or panic!("{}", sdl::get_error())
+    defer sdl::quit()
+    let window = sdl::Window::create("Dazzle + SDL", sdl::WINDOWPOS_CENTERED, sdl::WINDOWPOS_CENTERED, 640, 360, .{ .RESIZABLE }) or panic!("{}", sdl::get_error())
+    let renderer = sdl::Renderer::create(&window, .{ .ACCELERATED, .PRESENTVSYNC }) or panic!("{}", sdl::get_error())
+
+    // A checkerboard, made as pixels and sent to the GPU once.
+    let mut board = sdl::Surface::create(8, 8, sdl::PIXELFORMAT_RGBA32) or panic!("{}", sdl::get_error())
+    let light = board.map_rgba(sdl::Color{ r: 240, g: 200, b: 120 })
+    let dark = board.map_rgba(sdl::Color{ r: 90, g: 60, b: 40 })
+    for y in 0..8 {
+        for x in 0..8 {
+            let c = if (x + y) % 2 == 0 {
+                light
+            } else {
+                dark
+            }
+            board.fill_rect(sdl::Rect{ x: x, y: y, w: 1, h: 1 }, c) or panic!("{}", sdl::get_error())
+        }
+    }
+    let texture = renderer.create_texture_from_surface(&board) or panic!("{}", sdl::get_error())
+
+    let mut x: f32 = 300
+    let mut y: f32 = 160
+    let mut running = true
+    while running {
+        loop {
+            let e = sdl::poll_event() or break
+            switch e {
+                case QuitEvent {
+                    running = false
+                }
+                case KeyboardEvent(k) {
+                    if k.down && k.key == sdl::Keycode::ESCAPE {
+                        running = false
+                    }
+                }
+                default {}
+            }
+        }
+        let speed: f32 = 4
+        if sdl::is_key_down(.LEFT) {
+            x -= speed
+        }
+        if sdl::is_key_down(.RIGHT) {
+            x += speed
+        }
+        if sdl::is_key_down(.UP) {
+            y -= speed
+        }
+        if sdl::is_key_down(.DOWN) {
+            y += speed
+        }
+
+        renderer.set_draw_color(sdl::Color{ r: 30, g: 30, b: 40 })
+        renderer.clear()
+        renderer.copy(&texture, none, sdl::FRect{ x: 40, y: 40, w: 128, h: 128 })
+        renderer.set_draw_color(sdl::Color{ r: 220, g: 80, b: 60 })
+        renderer.fill_rect(sdl::FRect{ x: x, y: y, w: 40, h: 40 })
+        let mouse = sdl::get_mouse_state()
+        renderer.set_draw_color(sdl::Color{ r: 255, g: 255, b: 255 })
+        renderer.draw_line(0, mouse.y as f32, 640, mouse.y as f32)
+        renderer.draw_line(mouse.x as f32, 0, mouse.x as f32, 360)
+        renderer.present()
+    }
+}

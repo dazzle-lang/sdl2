@@ -1,0 +1,495 @@
+// Game controllers: a pad SDL knows the layout of, Xbox's names for its buttons and axes
+// whatever its make. A device that is not one is a `Joystick`, of numbered axes and buttons.
+//
+// A device is found by its index, from 0 to `num_joysticks()`, which changes as devices come
+// and go; once open, by its instance id, which `ControllerDeviceEvent` and the input events
+// name.
+//
+// Not bound: `SDL_GameControllerMappingForGUID`: `Controller::mapping` and
+// `get_controller_mapping_for_device_index` give a device's.
+// Not bound: `SDL_GameControllerFromInstanceID`, `SDL_GameControllerFromPlayerIndex`,
+// `SDL_GameControllerGetJoystick`: each lends a controller or joystick another handle owns.
+// Not bound: `SDL_GameControllerEventState`: a program that does not want the events passes
+// them in its `switch`.
+// Not bound: `SDL_GameControllerGetBindForAxis`, `SDL_GameControllerGetBindForButton`: what a
+// mapping binds, for a program that edits mappings.
+// Not bound: `SDL_GameControllerGetSteamHandle`, `SDL_GameControllerSendEffect`,
+// `SDL_GameControllerGetAppleSFSymbolsNameForButton`,
+// `SDL_GameControllerGetAppleSFSymbolsNameForAxis`: Steam's, a device's own commands, and
+// Apple's icons.
+// Not bound: `SDL_GameControllerGetSensorDataWithTimestamp`: `ControllerSensorEvent` has the
+// time.
+
+/// Check if the given joystick is supported by the game controller interface.
+///
+/// The library's `SDL_IsGameController`: `SDL_bool SDL_IsGameController(int joystick_index)`.
+#[main_thread]
+pub fn is_game_controller(device_index: i32) -> bool {
+    return native::SDL_IsGameController(device_index) == .SDL_TRUE
+}
+
+/// Get the implementation dependent name for the game controller.
+///
+/// The library's `SDL_GameControllerNameForIndex`: `const char *SDL_GameControllerNameForIndex(int joystick_index)`.
+/// `none` for a device that is not a controller.
+#[main_thread]
+pub fn get_controller_name_for_index(device_index: i32) -> String? {
+    return text_or_none(native::SDL_GameControllerNameForIndex(device_index))
+}
+
+/// Get the implementation dependent path for the game controller.
+///
+/// The library's `SDL_GameControllerPathForIndex`: `const char *SDL_GameControllerPathForIndex(int joystick_index)`.
+#[main_thread]
+pub fn get_controller_path_for_index(device_index: i32) -> String? {
+    return text_or_none(native::SDL_GameControllerPathForIndex(device_index))
+}
+
+/// Get the type of a game controller.
+///
+/// The library's `SDL_GameControllerTypeForIndex`: `SDL_GameControllerType SDL_GameControllerTypeForIndex(int joystick_index)`.
+#[main_thread]
+pub fn get_controller_type_for_index(device_index: i32) -> ControllerType {
+    let t = native::SDL_GameControllerTypeForIndex(device_index)
+    return ControllerType::from_value(t as i64) or .UNKNOWN
+}
+
+/// Get the mapping of a game controller.
+///
+/// The library's `SDL_GameControllerMappingForDeviceIndex`: `char *SDL_GameControllerMappingForDeviceIndex(int joystick_index)`.
+#[main_thread]
+pub fn get_controller_mapping_for_device_index(device_index: i32) -> String? {
+    return take_text(native::SDL_GameControllerMappingForDeviceIndex(device_index))
+}
+
+/// Add support for controllers that SDL is unaware of or to cause an existing
+///
+/// The library's `SDL_GameControllerAddMapping`: `int SDL_GameControllerAddMapping(const char *mappingString)`.
+/// `true` if it is new, `false` if it replaced the device's mapping.
+#[main_thread]
+pub fn add_controller_mapping(mapping: &cstr) !-> bool {
+    let r = native::SDL_GameControllerAddMapping(mapping)
+    if r < 0 {
+        return error("SDL_GameControllerAddMapping: {}", get_error())
+    }
+    return r == 1
+}
+
+/// Load a set of Game Controller mappings from a seekable SDL data stream.
+///
+/// The library's `SDL_GameControllerAddMappingsFromRW`: `int SDL_GameControllerAddMappingsFromRW(SDL_RWops *rw, int freerw)`.
+/// Every mapping in a file, as `gamecontrollerdb.txt` has them, SDL's
+/// `SDL_GameControllerAddMappingsFromFile`. How many it added.
+#[main_thread]
+pub fn add_controller_mappings_from_file(file: &cstr) !-> i32 {
+    let rw = native::SDL_RWFromFile(file, "rb")
+    if rw == null {
+        return error("SDL_RWFromFile: {}", get_error())
+    }
+    // 1: SDL closes the file, whatever happens.
+    let r = native::SDL_GameControllerAddMappingsFromRW(rw, 1)
+    if r < 0 {
+        return error("SDL_GameControllerAddMappingsFromRW: {}", get_error())
+    }
+    return r
+}
+
+/// Get the number of mappings installed.
+///
+/// The library's `SDL_GameControllerNumMappings`: `int SDL_GameControllerNumMappings(void)`.
+#[main_thread]
+pub fn get_num_controller_mappings() -> i32 {
+    return native::SDL_GameControllerNumMappings()
+}
+
+/// Get the mapping at a particular index.
+///
+/// The library's `SDL_GameControllerMappingForIndex`: `char *SDL_GameControllerMappingForIndex(int mapping_index)`.
+/// `none` past the last.
+#[main_thread]
+pub fn get_controller_mapping_for_index(index: i32) -> String? {
+    return take_text(native::SDL_GameControllerMappingForIndex(index))
+}
+
+/// Manually pump game controller updates if not using the loop.
+///
+/// The library's `SDL_GameControllerUpdate`: `void SDL_GameControllerUpdate(void)`.
+/// `poll_event` does this itself.
+#[main_thread]
+pub fn update_controllers() {
+    native::SDL_GameControllerUpdate()
+}
+
+/// Convert a string into SDL_GameControllerAxis enum.
+///
+/// The library's `SDL_GameControllerGetAxisFromString`: `SDL_GameControllerAxis SDL_GameControllerGetAxisFromString(const char *str)`.
+/// `.INVALID` for a name SDL does not know.
+#[main_thread]
+pub fn controller_axis_from_name(name: &cstr) -> ControllerAxis {
+    let a = native::SDL_GameControllerGetAxisFromString(name)
+    return ControllerAxis::from_value(a as i64) or .INVALID
+}
+
+/// Convert from an SDL_GameControllerAxis enum to a string.
+///
+/// The library's `SDL_GameControllerGetStringForAxis`: `const char *SDL_GameControllerGetStringForAxis(SDL_GameControllerAxis axis)`.
+/// Its name in a mapping, `"leftx"`; empty for `.INVALID`.
+#[main_thread]
+pub fn controller_axis_mapping_name(v: ControllerAxis) -> const &str {
+    // SDL has no name for `.INVALID`, and gives null.
+    if v == .INVALID {
+        return ""
+    }
+    return native::SDL_GameControllerGetStringForAxis(controller_axis_to_c(v))
+}
+
+/// Convert a string into an SDL_GameControllerButton enum.
+///
+/// The library's `SDL_GameControllerGetButtonFromString`: `SDL_GameControllerButton SDL_GameControllerGetButtonFromString(const char *str)`.
+/// `.INVALID` for a name SDL does not know.
+#[main_thread]
+pub fn controller_button_from_name(name: &cstr) -> ControllerButton {
+    let b = native::SDL_GameControllerGetButtonFromString(name)
+    return ControllerButton::from_value(b as i64) or .INVALID
+}
+
+/// Convert from an SDL_GameControllerButton enum to a string.
+///
+/// The library's `SDL_GameControllerGetStringForButton`: `const char *SDL_GameControllerGetStringForButton(SDL_GameControllerButton button)`.
+/// Its name in a mapping, `"a"`; empty for `.INVALID`.
+#[main_thread]
+pub fn controller_button_mapping_name(v: ControllerButton) -> const &str {
+    // SDL has no name for `.INVALID`, and gives null.
+    if v == .INVALID {
+        return ""
+    }
+    return native::SDL_GameControllerGetStringForButton(controller_button_to_c(v))
+}
+
+/// A finger on a controller's touchpad, from `Controller::touchpad_finger`.
+pub struct TouchpadFinger {
+    pub down: bool
+    /// 0 to 1, left to right.
+    pub x: f32
+    /// 0 to 1, top to bottom.
+    pub y:        f32
+    pub pressure: f32
+}
+
+/// A game controller, open, closed when it goes out of scope (`SDL_GameControllerClose`).
+pub struct Controller {
+    pub(module) m:      own ^mut native::SDL_GameController
+    pub(module) m_made: u64
+
+    /// Open a game controller for use.
+    ///
+    /// The library's `SDL_GameControllerOpen`: `_SDL_GameController *SDL_GameControllerOpen(int joystick_index)`.
+    /// SDL's error for a device that is not a controller (`is_game_controller`). Needs
+    /// `.GAMECONTROLLER` of `init`.
+    #[main_thread]
+    pub fn open(device_index: i32) !-> Controller {
+        let p = native::SDL_GameControllerOpen(device_index)
+        if p == null {
+            return error("SDL_GameControllerOpen: {}", get_error())
+        }
+        // An opened controller is the caller's to close.
+        return unsafe {
+            Controller{ m: p, m_made: generation() }
+        }
+    }
+
+    /// Get the implementation-dependent name for an opened game controller.
+    ///
+    /// The library's `SDL_GameControllerName`: `const char *SDL_GameControllerName(_SDL_GameController *gamecontroller)`.
+    #[main_thread]
+    pub fn name(&self) -> String? {
+        return text_or_none(native::SDL_GameControllerName(m))
+    }
+
+    /// Get the implementation-dependent path for an opened game controller.
+    ///
+    /// The library's `SDL_GameControllerPath`: `const char *SDL_GameControllerPath(_SDL_GameController *gamecontroller)`.
+    #[main_thread]
+    pub fn path(&self) -> String? {
+        return text_or_none(native::SDL_GameControllerPath(m))
+    }
+
+    /// Get the type of this currently opened controller
+    ///
+    /// The library's `SDL_GameControllerGetType`: `SDL_GameControllerType SDL_GameControllerGetType(_SDL_GameController *gamecontroller)`.
+    #[main_thread]
+    pub fn controller_type(&self) -> ControllerType {
+        let t = native::SDL_GameControllerGetType(m)
+        return ControllerType::from_value(t as i64) or .UNKNOWN
+    }
+
+    /// Get the current mapping of a Game Controller.
+    ///
+    /// The library's `SDL_GameControllerMapping`: `char *SDL_GameControllerMapping(_SDL_GameController *gamecontroller)`.
+    #[main_thread]
+    pub fn mapping(&self) -> String? {
+        return take_text(native::SDL_GameControllerMapping(m))
+    }
+
+    /// The id its events name, `which`: SDL's `SDL_JoystickInstanceID` of its joystick.
+    #[main_thread]
+    pub fn instance_id(&self) -> i32 {
+        return native::SDL_JoystickInstanceID(native::SDL_GameControllerGetJoystick(m))
+    }
+
+    /// Get the player index of an opened game controller.
+    ///
+    /// The library's `SDL_GameControllerGetPlayerIndex`: `int SDL_GameControllerGetPlayerIndex(_SDL_GameController *gamecontroller)`.
+    /// `none` where it has none.
+    #[main_thread]
+    pub fn player_index(&self) -> i32? {
+        let i = native::SDL_GameControllerGetPlayerIndex(m)
+        if i < 0 {
+            return none
+        }
+        return i
+    }
+
+    /// Set the player index of an opened game controller.
+    ///
+    /// The library's `SDL_GameControllerSetPlayerIndex`: `void SDL_GameControllerSetPlayerIndex(_SDL_GameController *gamecontroller, int player_index)`.
+    /// `none` takes its index away, and the light on it that shows one.
+    #[main_thread]
+    pub fn set_player_index(&self, index: i32?) {
+        native::SDL_GameControllerSetPlayerIndex(m, index or -1)
+    }
+
+    /// Get the USB vendor ID of an opened controller, if available.
+    ///
+    /// The library's `SDL_GameControllerGetVendor`: `unsigned short SDL_GameControllerGetVendor(_SDL_GameController *gamecontroller)`.
+    /// The USB vendor id, or 0.
+    #[main_thread]
+    pub fn vendor(&self) -> u16 {
+        return native::SDL_GameControllerGetVendor(m)
+    }
+
+    /// Get the USB product ID of an opened controller, if available.
+    ///
+    /// The library's `SDL_GameControllerGetProduct`: `unsigned short SDL_GameControllerGetProduct(_SDL_GameController *gamecontroller)`.
+    #[main_thread]
+    pub fn product(&self) -> u16 {
+        return native::SDL_GameControllerGetProduct(m)
+    }
+
+    /// Get the product version of an opened controller, if available.
+    ///
+    /// The library's `SDL_GameControllerGetProductVersion`: `unsigned short SDL_GameControllerGetProductVersion(_SDL_GameController *gamecontroller)`.
+    #[main_thread]
+    pub fn product_version(&self) -> u16 {
+        return native::SDL_GameControllerGetProductVersion(m)
+    }
+
+    /// Get the firmware version of an opened controller, if available.
+    ///
+    /// The library's `SDL_GameControllerGetFirmwareVersion`: `unsigned short SDL_GameControllerGetFirmwareVersion(_SDL_GameController *gamecontroller)`.
+    #[main_thread]
+    pub fn firmware_version(&self) -> u16 {
+        return native::SDL_GameControllerGetFirmwareVersion(m)
+    }
+
+    /// Get the serial number of an opened controller, if available.
+    ///
+    /// The library's `SDL_GameControllerGetSerial`: `const char *SDL_GameControllerGetSerial(_SDL_GameController *gamecontroller)`.
+    #[main_thread]
+    pub fn serial(&self) -> String? {
+        return text_or_none(native::SDL_GameControllerGetSerial(m))
+    }
+
+    /// Check if a controller has been opened and is currently connected.
+    ///
+    /// The library's `SDL_GameControllerGetAttached`: `SDL_bool SDL_GameControllerGetAttached(_SDL_GameController *gamecontroller)`.
+    /// `false` once it is unplugged: drop it.
+    #[main_thread]
+    pub fn attached(&self) -> bool {
+        return native::SDL_GameControllerGetAttached(m) == .SDL_TRUE
+    }
+
+    /// Query whether a game controller has a given axis.
+    ///
+    /// The library's `SDL_GameControllerHasAxis`: `SDL_bool SDL_GameControllerHasAxis(_SDL_GameController *gamecontroller, SDL_GameControllerAxis axis)`.
+    #[main_thread]
+    pub fn has_axis(&self, axis: ControllerAxis) -> bool {
+        return native::SDL_GameControllerHasAxis(m, controller_axis_to_c(axis)) == .SDL_TRUE
+    }
+
+    /// Get the current state of an axis control on a game controller.
+    ///
+    /// The library's `SDL_GameControllerGetAxis`: `short SDL_GameControllerGetAxis(_SDL_GameController *gamecontroller, SDL_GameControllerAxis axis)`.
+    /// -32768 to 32767 for a stick, 0 to 32767 for a trigger; 0 for one it has not.
+    #[main_thread]
+    pub fn axis(&self, axis: ControllerAxis) -> i16 {
+        return native::SDL_GameControllerGetAxis(m, controller_axis_to_c(axis))
+    }
+
+    /// Query whether a game controller has a given button.
+    ///
+    /// The library's `SDL_GameControllerHasButton`: `SDL_bool SDL_GameControllerHasButton(_SDL_GameController *gamecontroller, SDL_GameControllerButton button)`.
+    #[main_thread]
+    pub fn has_button(&self, button: ControllerButton) -> bool {
+        return native::SDL_GameControllerHasButton(m, controller_button_to_c(button)) == .SDL_TRUE
+    }
+
+    /// Get the current state of a button on a game controller.
+    ///
+    /// The library's `SDL_GameControllerGetButton`: `unsigned char SDL_GameControllerGetButton(_SDL_GameController *gamecontroller, SDL_GameControllerButton button)`.
+    /// Whether it is held.
+    #[main_thread]
+    pub fn button(&self, button: ControllerButton) -> bool {
+        return native::SDL_GameControllerGetButton(m, controller_button_to_c(button)) != 0
+    }
+
+    /// Get the number of touchpads on a game controller.
+    ///
+    /// The library's `SDL_GameControllerGetNumTouchpads`: `int SDL_GameControllerGetNumTouchpads(_SDL_GameController *gamecontroller)`.
+    #[main_thread]
+    pub fn num_touchpads(&self) -> i32 {
+        return native::SDL_GameControllerGetNumTouchpads(m)
+    }
+
+    /// Get the number of supported simultaneous fingers on a touchpad on a game
+    ///
+    /// The library's `SDL_GameControllerGetNumTouchpadFingers`: `int SDL_GameControllerGetNumTouchpadFingers(_SDL_GameController *gamecontroller, int touchpad)`.
+    /// How many fingers it can track.
+    #[main_thread]
+    pub fn num_touchpad_fingers(&self, touchpad: i32) -> i32 {
+        return native::SDL_GameControllerGetNumTouchpadFingers(m, touchpad)
+    }
+
+    /// Get the current state of a finger on a touchpad on a game controller.
+    ///
+    /// The library's `SDL_GameControllerGetTouchpadFinger`: `int SDL_GameControllerGetTouchpadFinger(_SDL_GameController *gamecontroller, int touchpad, int finger, unsigned char *state, float *x, float *y, float *pressure)`.
+    /// `none` for a touchpad or finger it has not.
+    #[main_thread]
+    pub fn touchpad_finger(&self, touchpad: i32, finger: i32) -> TouchpadFinger? {
+        let mut state: u8 = 0
+        let mut f = TouchpadFinger{ down: false, x: 0, y: 0, pressure: 0 }
+        if native::SDL_GameControllerGetTouchpadFinger(m, touchpad, finger, &mut state, &mut f.x, &mut f.y, &mut f.pressure) != 0 {
+            return none
+        }
+        f.down = state != 0
+        return f
+    }
+
+    /// Return whether a game controller has a particular sensor.
+    ///
+    /// The library's `SDL_GameControllerHasSensor`: `SDL_bool SDL_GameControllerHasSensor(_SDL_GameController *gamecontroller, SDL_SensorType type)`.
+    #[main_thread]
+    pub fn has_sensor(&self, sensor: SensorType) -> bool {
+        return native::SDL_GameControllerHasSensor(m, sensor_type_to_c(sensor)) == .SDL_TRUE
+    }
+
+    /// Set whether data reporting for a game controller sensor is enabled.
+    ///
+    /// The library's `SDL_GameControllerSetSensorEnabled`: `int SDL_GameControllerSetSensorEnabled(_SDL_GameController *gamecontroller, SDL_SensorType type, SDL_bool enabled)`.
+    #[main_thread]
+    pub fn set_sensor_enabled(&self, sensor: SensorType, enabled: bool) !-> void {
+        if native::SDL_GameControllerSetSensorEnabled(m, sensor_type_to_c(sensor), sdl_bool(enabled)) != 0 {
+            return error("SDL_GameControllerSetSensorEnabled: {}", get_error())
+        }
+    }
+
+    /// Query whether sensor data reporting is enabled for a game controller.
+    ///
+    /// The library's `SDL_GameControllerIsSensorEnabled`: `SDL_bool SDL_GameControllerIsSensorEnabled(_SDL_GameController *gamecontroller, SDL_SensorType type)`.
+    #[main_thread]
+    pub fn is_sensor_enabled(&self, sensor: SensorType) -> bool {
+        return native::SDL_GameControllerIsSensorEnabled(m, sensor_type_to_c(sensor)) == .SDL_TRUE
+    }
+
+    /// Get the data rate (number of events per second) of a game controller
+    ///
+    /// The library's `SDL_GameControllerGetSensorDataRate`: `float SDL_GameControllerGetSensorDataRate(_SDL_GameController *gamecontroller, SDL_SensorType type)`.
+    /// Readings a second, or 0 when it does not say.
+    #[main_thread]
+    pub fn sensor_data_rate(&self, sensor: SensorType) -> f32 {
+        return native::SDL_GameControllerGetSensorDataRate(m, sensor_type_to_c(sensor))
+    }
+
+    /// Get the current state of a game controller sensor.
+    ///
+    /// The library's `SDL_GameControllerGetSensorData`: `int SDL_GameControllerGetSensorData(_SDL_GameController *gamecontroller, SDL_SensorType type, float *data, int num_values)`.
+    /// Its latest reading, as many values as `data` holds: three for the accelerometer and
+    /// the gyroscope.
+    #[main_thread]
+    pub fn sensor_data(&self, sensor: SensorType, data: &mut []f32) !-> void {
+        let p = unsafe {
+            data.ptr
+        }
+        if native::SDL_GameControllerGetSensorData(m, sensor_type_to_c(sensor), p, data.len as i32) != 0 {
+            return error("SDL_GameControllerGetSensorData: {}", get_error())
+        }
+    }
+
+    /// Start a rumble effect on a game controller.
+    ///
+    /// The library's `SDL_GameControllerRumble`: `int SDL_GameControllerRumble(_SDL_GameController *gamecontroller, unsigned short low_frequency_rumble, unsigned short high_frequency_rumble, unsigned int duration_ms)`.
+    /// Each motor's strength from 0 to 65535, for `duration_ms` milliseconds; a call with 0
+    /// stops it.
+    #[main_thread]
+    pub fn rumble(&self, low_frequency: u16, high_frequency: u16, duration_ms: u32) !-> void {
+        if native::SDL_GameControllerRumble(m, low_frequency, high_frequency, duration_ms) != 0 {
+            return error("SDL_GameControllerRumble: {}", get_error())
+        }
+    }
+
+    /// Start a rumble effect in the game controller's triggers.
+    ///
+    /// The library's `SDL_GameControllerRumbleTriggers`: `int SDL_GameControllerRumbleTriggers(_SDL_GameController *gamecontroller, unsigned short left_rumble, unsigned short right_rumble, unsigned int duration_ms)`.
+    #[main_thread]
+    pub fn rumble_triggers(&self, left: u16, right: u16, duration_ms: u32) !-> void {
+        if native::SDL_GameControllerRumbleTriggers(m, left, right, duration_ms) != 0 {
+            return error("SDL_GameControllerRumbleTriggers: {}", get_error())
+        }
+    }
+
+    /// Query whether a game controller has rumble support.
+    ///
+    /// The library's `SDL_GameControllerHasRumble`: `SDL_bool SDL_GameControllerHasRumble(_SDL_GameController *gamecontroller)`.
+    #[main_thread]
+    pub fn has_rumble(&self) -> bool {
+        return native::SDL_GameControllerHasRumble(m) == .SDL_TRUE
+    }
+
+    /// Query whether a game controller has rumble support on triggers.
+    ///
+    /// The library's `SDL_GameControllerHasRumbleTriggers`: `SDL_bool SDL_GameControllerHasRumbleTriggers(_SDL_GameController *gamecontroller)`.
+    #[main_thread]
+    pub fn has_rumble_triggers(&self) -> bool {
+        return native::SDL_GameControllerHasRumbleTriggers(m) == .SDL_TRUE
+    }
+
+    /// Query whether a game controller has an LED.
+    ///
+    /// The library's `SDL_GameControllerHasLED`: `SDL_bool SDL_GameControllerHasLED(_SDL_GameController *gamecontroller)`.
+    #[main_thread]
+    pub fn has_led(&self) -> bool {
+        return native::SDL_GameControllerHasLED(m) == .SDL_TRUE
+    }
+
+    /// Update a game controller's LED color.
+    ///
+    /// The library's `SDL_GameControllerSetLED`: `int SDL_GameControllerSetLED(_SDL_GameController *gamecontroller, unsigned char red, unsigned char green, unsigned char blue)`.
+    #[main_thread]
+    pub fn set_led(&self, red: u8, green: u8, blue: u8) !-> void {
+        if native::SDL_GameControllerSetLED(m, red, green, blue) != 0 {
+            return error("SDL_GameControllerSetLED: {}", get_error())
+        }
+    }
+}
+
+impl Drop for Controller {
+    /// Close a game controller previously opened with SDL_GameControllerOpen().
+    ///
+    /// The library's `SDL_GameControllerClose`: `void SDL_GameControllerClose(_SDL_GameController *gamecontroller)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if alive(m_made) {
+            native::SDL_GameControllerClose(m)
+        }
+    }
+}

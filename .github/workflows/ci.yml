@@ -1,0 +1,137 @@
+# The binding, built and tested by `dz` as Dazzle's own CI builds Dazzle's programs: on
+# Linux with gcc, macOS with clang, Windows with clang and with MSVC, every warning in the
+# generated C an error. SDL is built from source by its CMake on each.
+#
+# `dz` is built from Dazzle's `master`, which the binding needs (README), so a change there
+# that breaks the binding shows here too: the weekly run is for that.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            os: ubuntu-latest
+            cc: gcc
+            cxx: g++
+            cflags: -Werror
+          - name: macos
+            os: macos-latest
+            cc: clang
+            cxx: clang++
+            cflags: -Werror
+          - name: windows
+            os: windows-latest
+            cc: clang
+            cxx: clang++
+            cflags: -Werror
+          # `dz` finds the installed Visual Studio toolset, so no Developer Prompt is needed.
+          - name: msvc
+            os: windows-latest
+            cc: cl
+            cxx: cl
+            cflags: /WX
+    env:
+      DZ_CC: ${{ matrix.cc }}
+      DZ_CXX: ${{ matrix.cxx }}
+      DZ_CFLAGS: ${{ matrix.cflags }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check out Dazzle
+        uses: actions/checkout@v7
+        with:
+          repository: dazzle-lang/Dazzle
+          path: dazzle
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: dazzle
+
+      # `dz` reads SDL.h through libclang, which it loads at run time. SDL's CMake builds the
+      # video and audio drivers whose headers it finds: X11 and ALSA here. The tests use SDL's
+      # `dummy` video driver, so no display is needed.
+      - name: Install libclang and SDL's build dependencies (linux)
+        if: matrix.name == 'linux'
+        run: |
+          libclang=libclang-dev
+          if ls /usr/lib/llvm-*/lib/libclang.so.1 >/dev/null 2>&1; then libclang=; fi
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            $libclang \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxinerama-dev \
+            libgl1-mesa-dev libasound2-dev
+          lib=$(ls /usr/lib/llvm-*/lib/libclang.so /usr/lib/llvm-*/lib/libclang.so.1 \
+            2>/dev/null | sort -V | tail -n1)
+          if [ -z "$lib" ]; then
+            echo "::error::libclang not found, even after installing libclang-dev"
+            exit 1
+          fi
+          echo "LIBCLANG_PATH=$(dirname "$lib")" >> "$GITHUB_ENV"
+
+      - name: Locate libclang (macos)
+        if: matrix.name == 'macos'
+        run: |
+          if [ -f /Library/Developer/CommandLineTools/usr/lib/libclang.dylib ]; then
+            echo "LIBCLANG_PATH=/Library/Developer/CommandLineTools/usr/lib" >> "$GITHUB_ENV"
+          else
+            brew install llvm
+            echo "LIBCLANG_PATH=$(brew --prefix llvm)/lib" >> "$GITHUB_ENV"
+          fi
+
+      # Clang on Windows compiles against Visual Studio's STL, which names the oldest Clang it
+      # accepts; Dazzle's CI upgrades LLVM when the image's is older, and so does this.
+      - name: Locate libclang (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = "C:\Program Files\LLVM\bin"
+          $clang = Join-Path $dir "clang++.exe"
+          $major = 0
+          if (Test-Path $clang) {
+            if ((& $clang --version | Select-Object -First 1) -match 'clang version (\d+)') {
+              $major = [int]$Matches[1]
+            }
+          }
+          if ($major -lt 22) {
+            choco upgrade llvm --no-progress -y
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          if (-not (Test-Path (Join-Path $dir "libclang.dll"))) {
+            "::error::libclang.dll not found in $dir"
+            exit 1
+          }
+          "LIBCLANG_PATH=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build dz
+        run: cargo build --manifest-path dazzle/Cargo.toml -p dz
+
+      # PowerShell on every row: Git Bash would turn msvc's `DZ_CFLAGS=/WX` into a path.
+      - name: Format, check and test
+        shell: pwsh
+        run: |
+          $dz = Join-Path $env:GITHUB_WORKSPACE "dazzle/target/debug/dz"
+          if ($IsWindows) { $dz += ".exe" }
+          $files = (Get-ChildItem src, examples -Recurse -Filter *.dz).FullName
+          & $dz fmt --check @files
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $dz check .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $dz test .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $dz build examples/hello
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

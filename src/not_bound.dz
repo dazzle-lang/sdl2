@@ -1,0 +1,125 @@
+// What of SDL this binding leaves out, and why. Each piece of SDL it binds says what it
+// leaves out of its own header beside it; these are whole headers, and SDL's own C
+// library.
+//
+// Not bound: `SDL_HapticClose`, `SDL_HapticConstant`, `SDL_HapticDestroyEffect`,
+// `SDL_HapticEffectSupported`, `SDL_HapticGetEffectStatus`, `SDL_HapticIndex`,
+// `SDL_HapticLeftRight`, `SDL_HapticName`, `SDL_HapticNewEffect`, `SDL_HapticNumAxes`,
+// `SDL_HapticNumEffects`, `SDL_HapticNumEffectsPlaying`, `SDL_HapticOpen`,
+// `SDL_HapticOpenFromJoystick`, `SDL_HapticOpenFromMouse`, `SDL_HapticOpened`,
+// `SDL_HapticPause`, `SDL_HapticPeriodic`, `SDL_HapticQuery`, `SDL_HapticRamp`,
+// `SDL_HapticRumbleInit`, `SDL_HapticRumblePlay`, `SDL_HapticRumbleStop`,
+// `SDL_HapticRumbleSupported`, `SDL_HapticRunEffect`, `SDL_HapticSetAutocenter`,
+// `SDL_HapticSetGain`, `SDL_HapticStopAll`, `SDL_HapticStopEffect`, `SDL_HapticUnpause`,
+// `SDL_HapticUpdateEffect`, `SDL_MouseIsHaptic`, `SDL_NumHaptics`: SDL's force feedback, for
+// wheels and joysticks with effects; `Controller::rumble` and `Joystick::rumble` shake a pad.
+//
+// Not bound: `SDL_LockSensors`, `SDL_NumSensors`, `SDL_SensorClose`,
+// `SDL_SensorFromInstanceID`, `SDL_SensorGetData`, `SDL_SensorGetDataWithTimestamp`,
+// `SDL_SensorGetDeviceInstanceID`, `SDL_SensorGetDeviceName`,
+// `SDL_SensorGetDeviceNonPortableType`, `SDL_SensorGetDeviceType`, `SDL_SensorGetInstanceID`,
+// `SDL_SensorGetName`, `SDL_SensorGetNonPortableType`, `SDL_SensorGetType`, `SDL_SensorOpen`,
+// `SDL_SensorUpdate`, `SDL_UnlockSensors`: a phone's own sensors; a controller's are
+// `Controller::sensor_data` and `ControllerSensorEvent`.
+//
+// Not bound: `SDL_hid_ble_scan`, `SDL_hid_close`, `SDL_hid_device_change_count`,
+// `SDL_hid_enumerate`, `SDL_hid_exit`, `SDL_hid_free_enumeration`,
+// `SDL_hid_get_feature_report`, `SDL_hid_init`, `SDL_hid_open_path`, `SDL_hid_read`,
+// `SDL_hid_read_timeout`, `SDL_hid_send_feature_report`, `SDL_hid_set_nonblocking`,
+// `SDL_hid_write`: raw USB and Bluetooth devices, which SDL's joystick drivers read for a
+// program.
+//
+// Not bound: `SDL_AtomicAdd`, `SDL_AtomicCAS`, `SDL_AtomicCASPtr`, `SDL_AtomicGet`,
+// `SDL_AtomicGetPtr`, `SDL_AtomicLock`, `SDL_AtomicSet`, `SDL_AtomicSetPtr`,
+// `SDL_AtomicTryLock`, `SDL_AtomicUnlock`, `SDL_MemoryBarrierAcquireFunction`,
+// `SDL_MemoryBarrierReleaseFunction`, `SDL_atomic_t`: Dazzle's own atomics (`std::sync`) do
+// this.
+//
+// Not bound: `SDL_CondBroadcast`, `SDL_CondSignal`, `SDL_CondWait`, `SDL_CondWaitTimeout`,
+// `SDL_CreateCond`, `SDL_CreateMutex`, `SDL_CreateSemaphore`, `SDL_DestroyCond`,
+// `SDL_DestroyMutex`, `SDL_DestroySemaphore`, `SDL_LockMutex`, `SDL_SemPost`,
+// `SDL_SemTryWait`, `SDL_SemValue`, `SDL_SemWait`, `SDL_SemWaitTimeout`, `SDL_TryLockMutex`,
+// `SDL_UnlockMutex`: Dazzle's own `Mutex` and threads (`std::sync`) do this.
+//
+// Not bound: `SDL_CreateThread`, `SDL_CreateThreadWithStackSize`, `SDL_DetachThread`,
+// `SDL_GetThreadID`, `SDL_GetThreadName`, `SDL_LinuxSetThreadPriority`,
+// `SDL_LinuxSetThreadPriorityAndPolicy`, `SDL_SetThreadPriority`, `SDL_TLSCleanup`,
+// `SDL_TLSCreate`, `SDL_TLSGet`, `SDL_TLSSet`, `SDL_ThreadID`, `SDL_WaitThread`: Dazzle's own
+// threads (`std::sync`) do this.
+//
+// Not bound: `SDL_Log`, `SDL_LogCritical`, `SDL_LogDebug`, `SDL_LogError`,
+// `SDL_LogGetOutputFunction`, `SDL_LogGetPriority`, `SDL_LogInfo`, `SDL_LogMessage`,
+// `SDL_LogResetPriorities`, `SDL_LogSetAllPriority`, `SDL_LogSetOutputFunction`,
+// `SDL_LogSetPriority`, `SDL_LogVerbose`, `SDL_LogWarn`: `println!` and `eprintln!` do this.
+//
+// Not bound: `SDL_GetAssertionHandler`, `SDL_GetAssertionReport`,
+// `SDL_GetDefaultAssertionHandler`, `SDL_ReportAssertion`, `SDL_ResetAssertionReport`,
+// `SDL_SetAssertionHandler`: SDL's `SDL_assert` is a C macro; Dazzle's `assert` is the
+// program's.
+//
+// Not bound: `SDL_AllocRW`, `SDL_FreeRW`, `SDL_LoadFile`, `SDL_LoadFile_RW`,
+// `SDL_RWFromConstMem`, `SDL_RWFromFP`, `SDL_RWFromFile`, `SDL_RWFromMem`, `SDL_RWclose`,
+// `SDL_RWread`, `SDL_RWseek`, `SDL_RWsize`, `SDL_RWtell`, `SDL_RWwrite`, `SDL_ReadBE16`,
+// `SDL_ReadBE32`, `SDL_ReadBE64`, `SDL_ReadLE16`, `SDL_ReadLE32`, `SDL_ReadLE64`,
+// `SDL_ReadU8`, `SDL_WriteBE16`, `SDL_WriteBE32`, `SDL_WriteBE64`, `SDL_WriteLE16`,
+// `SDL_WriteLE32`, `SDL_WriteLE64`, `SDL_WriteU8`: SDL's streams, which this binding opens and
+// closes inside `load_bmp`, `Wav::load` and the rest; `std::io` reads files.
+//
+// Not bound: `SDL_LoadFunction`, `SDL_LoadObject`, `SDL_UnloadObject`: loading a shared
+// library by hand, which a program's `dazzle.toml` does at build time.
+//
+// Not bound: `SDL_Metal_CreateView`, `SDL_Metal_DestroyView`, `SDL_Metal_GetDrawableSize`,
+// `SDL_Metal_GetLayer`: a view for Metal, macOS's own GPU interface, for a program drawing
+// with it, which makes its own.
+//
+// Not bound: `SDL_CreateShapedWindow`, `SDL_GetShapedWindowMode`, `SDL_IsShapedWindow`,
+// `SDL_SetWindowShape`: windows cut to a shape, which SDL 3 dropped.
+//
+// Not bound: `SDL_OnApplicationDidBecomeActive`, `SDL_OnApplicationDidEnterBackground`,
+// `SDL_OnApplicationDidReceiveMemoryWarning`, `SDL_OnApplicationWillEnterForeground`,
+// `SDL_OnApplicationWillResignActive`, `SDL_OnApplicationWillTerminate`: for iOS's own app
+// delegate, which SDL's `SDL_main` sets up.
+//
+// Not bound: `SDL_GUIDFromString`, `SDL_GUIDToString`: a device's GUID is for controller
+// mappings, which `Controller::mapping` gives whole.
+//
+// Not bound: `SDL_CommonEvent`, `SDL_DollarGestureEvent`,
+// `SDL_GameControllerButtonBind_value_hat`, `SDL_Keysym`, `SDL_MultiGestureEvent`: C's pieces
+// of `SDL_Event` and of a mapping; `KeyboardEvent` has a key's fields, and gestures come as
+// `OtherEvent`.
+//
+// Not bound: `SDL_MessageBoxColor`: `show_message_box` uses the system's colours.
+//
+// Not bound: `SDL_ConvertSurface`, `SDL_GetRGB`: `Surface::convert` takes a `PixelFormat`, and
+// `Surface::rgba` reads a pixel's colour.
+//
+// Not bound: `SDL_HasColorKey`: `Surface::color_key` is `none` for a surface with none.
+//
+// Not bound: `SDL_GetRevisionNumber`: SDL deprecated it, and returns 0; `get_revision` is the
+// revision.
+//
+// Not bound: `SDL_SetMainReady`: `init` calls it.
+//
+// Not bound: `SDL_GetMemoryFunctions`, `SDL_GetNumAllocations`,
+// `SDL_GetOriginalMemoryFunctions`, `SDL_SetMemoryFunctions`, `SDL_SwapFloat`, `SDL_abs`,
+// `SDL_acos`, `SDL_acosf`, `SDL_asin`, `SDL_asinf`, `SDL_asprintf`, `SDL_atan`, `SDL_atan2`,
+// `SDL_atan2f`, `SDL_atanf`, `SDL_atof`, `SDL_atoi`, `SDL_bsearch`, `SDL_calloc`, `SDL_ceil`,
+// `SDL_ceilf`, `SDL_copysign`, `SDL_copysignf`, `SDL_cos`, `SDL_cosf`, `SDL_crc16`,
+// `SDL_crc32`, `SDL_exp`, `SDL_expf`, `SDL_fabs`, `SDL_fabsf`, `SDL_floor`, `SDL_floorf`,
+// `SDL_fmod`, `SDL_fmodf`, `SDL_free`, `SDL_getenv`, `SDL_iconv`, `SDL_iconv_close`,
+// `SDL_iconv_open`, `SDL_iconv_string`, `SDL_isalnum`, `SDL_isalpha`, `SDL_isblank`,
+// `SDL_iscntrl`, `SDL_isdigit`, `SDL_isgraph`, `SDL_islower`, `SDL_isprint`, `SDL_ispunct`,
+// `SDL_isspace`, `SDL_isupper`, `SDL_isxdigit`, `SDL_itoa`, `SDL_lltoa`, `SDL_log`,
+// `SDL_log10`, `SDL_log10f`, `SDL_logf`, `SDL_lround`, `SDL_lroundf`, `SDL_ltoa`,
+// `SDL_malloc`, `SDL_memcmp`, `SDL_memcpy`, `SDL_memcpy4`, `SDL_memmove`, `SDL_memset`,
+// `SDL_memset4`, `SDL_pow`, `SDL_powf`, `SDL_qsort`, `SDL_realloc`, `SDL_round`, `SDL_roundf`,
+// `SDL_scalbn`, `SDL_scalbnf`, `SDL_setenv`, `SDL_sin`, `SDL_sinf`, `SDL_size_add_overflow`,
+// `SDL_size_mul_overflow`, `SDL_snprintf`, `SDL_sqrt`, `SDL_sqrtf`, `SDL_strcasecmp`,
+// `SDL_strcasestr`, `SDL_strchr`, `SDL_strcmp`, `SDL_strdup`, `SDL_strlcat`, `SDL_strlcpy`,
+// `SDL_strlen`, `SDL_strlwr`, `SDL_strncasecmp`, `SDL_strncmp`, `SDL_strrchr`, `SDL_strrev`,
+// `SDL_strstr`, `SDL_strtod`, `SDL_strtokr`, `SDL_strtol`, `SDL_strtoll`, `SDL_strtoul`,
+// `SDL_strtoull`, `SDL_strupr`, `SDL_tan`, `SDL_tanf`, `SDL_tolower`, `SDL_toupper`,
+// `SDL_trunc`, `SDL_truncf`, `SDL_uitoa`, `SDL_ulltoa`, `SDL_ultoa`, `SDL_utf8strlcpy`,
+// `SDL_utf8strlen`, `SDL_utf8strnlen`, `_SDL_size_add_overflow_builtin`,
+// `_SDL_size_mul_overflow_builtin`: SDL's own copy of the C library: Dazzle's `std` has its
+// maths, text, memory and sorting.

@@ -1,0 +1,8 @@
+[module]
+name    = "hello"
+sources = ["src/**/*.dz"]
+
+# A window, its renderer and its events, over the binding in this repository; CI builds it.
+[dependencies]
+std = { open = true }
+sdl = { path = "../.." }

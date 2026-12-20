@@ -1,0 +1,318 @@
+// Points and rectangles, in whole pixels and in floats, and SDL_rect.h's functions on them.
+// Each is the binding's own, laid out as SDL's, converted at each call.
+//
+// Not bound: `SDL_PointInRect`, `SDL_PointInFRect`, `SDL_RectEmpty`, `SDL_FRectEmpty`,
+// `SDL_RectEquals`, `SDL_FRectEquals`, `SDL_FRectEqualsEpsilon`: inline in SDL's header,
+// and written here in Dazzle as `contains`, `is_empty` and `==`.
+
+/// The structure that defines a point (integer)
+///
+/// The library's `SDL_Point`.
+pub struct Point {
+    pub x: i32
+    pub y: i32
+}
+
+impl Eq for Point {
+    fn eq(&self, rhs: &Point) -> bool {
+        return x == rhs.x && y == rhs.y
+    }
+}
+
+/// The structure that defines a point (floating point)
+///
+/// The library's `SDL_FPoint`.
+pub struct FPoint {
+    pub x: f32
+    pub y: f32
+}
+
+impl Eq for FPoint {
+    fn eq(&self, rhs: &FPoint) -> bool {
+        return x == rhs.x && y == rhs.y
+    }
+}
+
+/// A rectangle, with the origin at the upper left (integer).
+///
+/// The library's `SDL_Rect`.
+pub struct Rect {
+    pub x: i32
+    pub y: i32
+    pub w: i32
+    pub h: i32
+
+    /// Whether `p` is inside: on its left or top edge, and short of its right and bottom,
+    /// SDL's `SDL_PointInRect`.
+    pub fn contains(&self, p: Point) -> bool {
+        return p.x >= x && p.x < x + w && p.y >= y && p.y < y + h
+    }
+
+    /// Whether it holds no pixel, SDL's `SDL_RectEmpty`.
+    pub fn is_empty(&self) -> bool {
+        return w <= 0 || h <= 0
+    }
+
+    /// Determine whether two rectangles intersect.
+    ///
+    /// The library's `SDL_HasIntersection`: `SDL_bool SDL_HasIntersection(const SDL_Rect *A, const SDL_Rect *B)`.
+    #[main_thread]
+    pub fn has_intersection(&self, b: Rect) -> bool {
+        let ca = rect_to_c(self)
+        let cb = rect_to_c(b)
+        return native::SDL_HasIntersection(&ca, &cb) == .SDL_TRUE
+    }
+
+    /// Calculate the intersection of two rectangles.
+    ///
+    /// The library's `SDL_IntersectRect`: `SDL_bool SDL_IntersectRect(const SDL_Rect *A, const SDL_Rect *B, SDL_Rect *result)`.
+    /// The part of both, or `none` where they do not meet.
+    #[main_thread]
+    pub fn intersect(&self, b: Rect) -> Rect? {
+        let ca = rect_to_c(self)
+        let cb = rect_to_c(b)
+        let mut out = native::SDL_Rect{ x: 0, y: 0, w: 0, h: 0 }
+        if native::SDL_IntersectRect(&ca, &cb, &mut out) == .SDL_FALSE {
+            return none
+        }
+        return rect_from_c(out)
+    }
+
+    /// Calculate the union of two rectangles.
+    ///
+    /// The library's `SDL_UnionRect`: `void SDL_UnionRect(const SDL_Rect *A, const SDL_Rect *B, SDL_Rect *result)`.
+    #[main_thread]
+    pub fn united(&self, b: Rect) -> Rect {
+        let ca = rect_to_c(self)
+        let cb = rect_to_c(b)
+        let mut out = native::SDL_Rect{ x: 0, y: 0, w: 0, h: 0 }
+        native::SDL_UnionRect(&ca, &cb, &mut out)
+        return rect_from_c(out)
+    }
+
+    /// Calculate a minimal rectangle enclosing a set of points.
+    ///
+    /// The library's `SDL_EnclosePoints`: `SDL_bool SDL_EnclosePoints(const SDL_Point *points, int count, const SDL_Rect *clip, SDL_Rect *result)`.
+    /// The smallest rectangle holding every point of `points` that is inside `clip`, if
+    /// there is a clip; `none` if no point is.
+    #[main_thread]
+    pub fn enclose(points: &[]Point, clip: Rect?) -> Rect? {
+        let cs = points_to_c(points)
+        let mut out = native::SDL_Rect{ x: 0, y: 0, w: 0, h: 0 }
+        let mut found = native::SDL_bool::SDL_FALSE
+        if let c = clip {
+            let cc = rect_to_c(c)
+            found = native::SDL_EnclosePoints(slice_ptr(&cs), cs.len() as i32, &cc, &mut out)
+        } else {
+            found = native::SDL_EnclosePoints(slice_ptr(&cs), cs.len() as i32, null, &mut out)
+        }
+        if found == .SDL_FALSE {
+            return none
+        }
+        return rect_from_c(out)
+    }
+
+    /// Calculate the intersection of a rectangle and line segment.
+    ///
+    /// The library's `SDL_IntersectRectAndLine`: `SDL_bool SDL_IntersectRectAndLine(const SDL_Rect *rect, int *X1, int *Y1, int *X2, int *Y2)`.
+    /// The part of the line from `a` to `b` inside the rectangle, or `none` if it misses it.
+    #[main_thread]
+    pub fn clip_line(&self, a: Point, b: Point) -> (Point, Point)? {
+        let c = rect_to_c(self)
+        let mut x1 = a.x
+        let mut y1 = a.y
+        let mut x2 = b.x
+        let mut y2 = b.y
+        if native::SDL_IntersectRectAndLine(&c, &mut x1, &mut y1, &mut x2, &mut y2) == .SDL_FALSE {
+            return none
+        }
+        return (Point{ x: x1, y: y1 }, Point{ x: x2, y: y2 })
+    }
+}
+
+impl Eq for Rect {
+    fn eq(&self, rhs: &Rect) -> bool {
+        return x == rhs.x && y == rhs.y && w == rhs.w && h == rhs.h
+    }
+}
+
+/// A rectangle, with the origin at the upper left (floating point).
+///
+/// The library's `SDL_FRect`.
+pub struct FRect {
+    pub x: f32
+    pub y: f32
+    pub w: f32
+    pub h: f32
+
+    /// Whether `p` is inside: on its left or top edge, and short of its right and bottom,
+    /// SDL's `SDL_PointInFRect`.
+    pub fn contains(&self, p: FPoint) -> bool {
+        return p.x >= x && p.x < x + w && p.y >= y && p.y < y + h
+    }
+
+    /// Whether it covers no area, SDL's `SDL_FRectEmpty`.
+    pub fn is_empty(&self) -> bool {
+        return w <= 0 || h <= 0
+    }
+
+    /// Determine whether two rectangles intersect with float precision.
+    ///
+    /// The library's `SDL_HasIntersectionF`: `SDL_bool SDL_HasIntersectionF(const SDL_FRect *A, const SDL_FRect *B)`.
+    #[main_thread]
+    pub fn has_intersection(&self, b: FRect) -> bool {
+        let ca = frect_to_c(self)
+        let cb = frect_to_c(b)
+        return native::SDL_HasIntersectionF(&ca, &cb) == .SDL_TRUE
+    }
+
+    /// Calculate the intersection of two rectangles with float precision.
+    ///
+    /// The library's `SDL_IntersectFRect`: `SDL_bool SDL_IntersectFRect(const SDL_FRect *A, const SDL_FRect *B, SDL_FRect *result)`.
+    /// The part of both, or `none` where they do not meet.
+    #[main_thread]
+    pub fn intersect(&self, b: FRect) -> FRect? {
+        let ca = frect_to_c(self)
+        let cb = frect_to_c(b)
+        let mut out = native::SDL_FRect{ x: 0, y: 0, w: 0, h: 0 }
+        if native::SDL_IntersectFRect(&ca, &cb, &mut out) == .SDL_FALSE {
+            return none
+        }
+        return frect_from_c(out)
+    }
+
+    /// Calculate the union of two rectangles with float precision.
+    ///
+    /// The library's `SDL_UnionFRect`: `void SDL_UnionFRect(const SDL_FRect *A, const SDL_FRect *B, SDL_FRect *result)`.
+    #[main_thread]
+    pub fn united(&self, b: FRect) -> FRect {
+        let ca = frect_to_c(self)
+        let cb = frect_to_c(b)
+        let mut out = native::SDL_FRect{ x: 0, y: 0, w: 0, h: 0 }
+        native::SDL_UnionFRect(&ca, &cb, &mut out)
+        return frect_from_c(out)
+    }
+
+    /// Calculate a minimal rectangle enclosing a set of points with float
+    ///
+    /// The library's `SDL_EncloseFPoints`: `SDL_bool SDL_EncloseFPoints(const SDL_FPoint *points, int count, const SDL_FRect *clip, SDL_FRect *result)`.
+    /// The smallest rectangle holding every point of `points` that is inside `clip`, if
+    /// there is a clip; `none` if no point is.
+    #[main_thread]
+    pub fn enclose(points: &[]FPoint, clip: FRect?) -> FRect? {
+        let cs = fpoints_to_c(points)
+        let mut out = native::SDL_FRect{ x: 0, y: 0, w: 0, h: 0 }
+        let mut found = native::SDL_bool::SDL_FALSE
+        if let c = clip {
+            let cc = frect_to_c(c)
+            found = native::SDL_EncloseFPoints(fslice_ptr(&cs), cs.len() as i32, &cc, &mut out)
+        } else {
+            found = native::SDL_EncloseFPoints(fslice_ptr(&cs), cs.len() as i32, null, &mut out)
+        }
+        if found == .SDL_FALSE {
+            return none
+        }
+        return frect_from_c(out)
+    }
+
+    /// Calculate the intersection of a rectangle and line segment with float
+    ///
+    /// The library's `SDL_IntersectFRectAndLine`: `SDL_bool SDL_IntersectFRectAndLine(const SDL_FRect *rect, float *X1, float *Y1, float *X2, float *Y2)`.
+    /// The part of the line from `a` to `b` inside the rectangle, or `none` if it misses it.
+    #[main_thread]
+    pub fn clip_line(&self, a: FPoint, b: FPoint) -> (FPoint, FPoint)? {
+        let c = frect_to_c(self)
+        let mut x1 = a.x
+        let mut y1 = a.y
+        let mut x2 = b.x
+        let mut y2 = b.y
+        if native::SDL_IntersectFRectAndLine(&c, &mut x1, &mut y1, &mut x2, &mut y2) == .SDL_FALSE {
+            return none
+        }
+        return (FPoint{ x: x1, y: y1 }, FPoint{ x: x2, y: y2 })
+    }
+}
+
+impl Eq for FRect {
+    fn eq(&self, rhs: &FRect) -> bool {
+        return x == rhs.x && y == rhs.y && w == rhs.w && h == rhs.h
+    }
+}
+
+pub(module) fn point_to_c(v: Point) -> native::SDL_Point {
+    return native::SDL_Point{ x: v.x, y: v.y }
+}
+
+pub(module) fn point_from_c(v: native::SDL_Point) -> Point {
+    return Point{ x: v.x, y: v.y }
+}
+
+pub(module) fn fpoint_from_c(v: native::SDL_FPoint) -> FPoint {
+    return FPoint{ x: v.x, y: v.y }
+}
+
+pub(module) fn fpoint_to_c(v: FPoint) -> native::SDL_FPoint {
+    return native::SDL_FPoint{ x: v.x, y: v.y }
+}
+
+pub(module) fn rect_to_c(v: Rect) -> native::SDL_Rect {
+    return native::SDL_Rect{ x: v.x, y: v.y, w: v.w, h: v.h }
+}
+
+pub(module) fn rect_from_c(v: native::SDL_Rect) -> Rect {
+    return Rect{ x: v.x, y: v.y, w: v.w, h: v.h }
+}
+
+pub(module) fn frect_to_c(v: FRect) -> native::SDL_FRect {
+    return native::SDL_FRect{ x: v.x, y: v.y, w: v.w, h: v.h }
+}
+
+pub(module) fn frect_from_c(v: native::SDL_FRect) -> FRect {
+    return FRect{ x: v.x, y: v.y, w: v.w, h: v.h }
+}
+
+pub(module) fn points_to_c(ps: &[]Point) -> List<native::SDL_Point> {
+    let mut out = List<native::SDL_Point>()
+    for p in ps {
+        out.push(point_to_c(p))
+    }
+    return out
+}
+
+pub(module) fn fpoints_to_c(ps: &[]FPoint) -> List<native::SDL_FPoint> {
+    let mut out = List<native::SDL_FPoint>()
+    for p in ps {
+        out.push(fpoint_to_c(p))
+    }
+    return out
+}
+
+pub(module) fn rects_to_c(rs: &[]Rect) -> List<native::SDL_Rect> {
+    let mut out = List<native::SDL_Rect>()
+    for r in rs {
+        out.push(rect_to_c(r))
+    }
+    return out
+}
+
+pub(module) fn frects_to_c(rs: &[]FRect) -> List<native::SDL_FRect> {
+    let mut out = List<native::SDL_FRect>()
+    for r in rs {
+        out.push(frect_to_c(r))
+    }
+    return out
+}
+
+/// Where a list of C points starts, for C to read `len()` of them.
+pub(module) fn slice_ptr(ps: &List<native::SDL_Point>) -> ^native::SDL_Point in ps@items {
+    return unsafe {
+        ps.as_slice().ptr
+    }
+}
+
+/// Where a list of C points starts, for C to read `len()` of them.
+pub(module) fn fslice_ptr(ps: &List<native::SDL_FPoint>) -> ^native::SDL_FPoint in ps@items {
+    return unsafe {
+        ps.as_slice().ptr
+    }
+}

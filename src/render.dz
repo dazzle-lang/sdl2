@@ -1,0 +1,909 @@
+// SDL's 2D renderer: a `Renderer` draws to a window, with the GPU or in software, and its
+// `Texture`s are images it draws.
+//
+// A renderer keeps its window open, and a texture its renderer: SDL destroys a renderer's
+// textures with it and a window's renderer with the window, so neither is destroyed while
+// something made from it is alive, in whatever order a program drops them.
+//
+// It draws in floats alone, as SDL 3 does: `draw_line(0.5, …)` lands between pixels, and a
+// whole number is a pixel's corner, as SDL 2's integer forms were.
+//
+// Not bound: `SDL_RenderDrawPoint`, `SDL_RenderDrawPoints`, `SDL_RenderDrawLine`,
+// `SDL_RenderDrawLines`, `SDL_RenderDrawRect`, `SDL_RenderDrawRects`, `SDL_RenderFillRect`,
+// `SDL_RenderFillRects`, `SDL_RenderCopy`, `SDL_RenderCopyEx`: the integer forms of what is
+// bound in floats.
+// Not bound: `SDL_CreateWindowAndRenderer`: `Window::create`, then `Renderer::create`.
+// Not bound: `SDL_CreateSoftwareRenderer`: it draws into a surface it keeps; a renderer made
+// with `.SOFTWARE` draws to a window in software.
+// Not bound: `SDL_GetRenderer`, `SDL_RenderGetWindow`, `SDL_GetRenderTarget`: each lends what
+// another handle owns.
+// Not bound: `SDL_SetTextureUserData`, `SDL_GetTextureUserData`: a texture's own data is the
+// program's, kept beside it.
+// Not bound: `SDL_UpdateYUVTexture`, `SDL_UpdateNVTexture`, `SDL_LockTextureToSurface`: for
+// video players; `update` and `lock` change any texture's pixels.
+// Not bound: `SDL_RenderGeometryRaw`: `geometry` takes `Vertex`es.
+// Not bound: `SDL_GL_BindTexture`, `SDL_GL_UnbindTexture`, `SDL_RenderGetMetalLayer`,
+// `SDL_RenderGetMetalCommandEncoder`: the renderer's own OpenGL and Metal, which a program
+// drawing with them makes its own context for.
+
+/// The renderer itself, destroyed when the last `Renderer` or `Texture` of it is.
+struct RendererHandle {
+    pub(module) m:      own ^mut native::SDL_Renderer
+    pub(module) made:   u64
+    // The window it draws to, kept open until the renderer is gone.
+    pub(module) window: Rc<WindowHandle>
+}
+
+impl Drop for RendererHandle {
+    /// Destroy the rendering context for a window and free associated textures.
+    ///
+    /// The library's `SDL_DestroyRenderer`: `void SDL_DestroyRenderer(SDL_Renderer *renderer)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if alive(made) {
+            native::SDL_DestroyRenderer(m)
+        }
+    }
+}
+
+/// What `Renderer::info` says of a renderer.
+pub struct RendererInfo {
+    /// `"opengl"`, `"direct3d11"`, `"software"`.
+    pub name:  String
+    pub flags: RendererFlags
+    /// The formats its textures may be made in, the fastest first.
+    pub texture_formats:    List<PixelFormat>
+    pub max_texture_width:  i32
+    pub max_texture_height: i32
+}
+
+/// The library's `SDL_Vertex`: a corner of a triangle `Renderer::geometry` draws.
+pub struct Vertex {
+    pub position: FPoint
+    pub color:    Color
+    /// Where on the texture, 0 to 1 across and down.
+    pub tex_coord: FPoint
+}
+
+pub(module) fn vertex_to_c(v: Vertex) -> native::SDL_Vertex {
+    return native::SDL_Vertex{
+        position: fpoint_to_c(v.position),
+        color: color_to_c(v.color),
+        tex_coord: fpoint_to_c(v.tex_coord),
+    }
+}
+
+/// Get the number of 2D rendering drivers available for the current display.
+///
+/// The library's `SDL_GetNumRenderDrivers`: `int SDL_GetNumRenderDrivers(void)`.
+#[main_thread]
+pub fn get_num_render_drivers() -> i32 {
+    return native::SDL_GetNumRenderDrivers()
+}
+
+/// Get info about a specific 2D rendering driver for the current display.
+///
+/// The library's `SDL_GetRenderDriverInfo`: `int SDL_GetRenderDriverInfo(int index, SDL_RendererInfo *info)`.
+#[main_thread]
+pub fn get_render_driver_info(index: i32) !-> RendererInfo {
+    // SDL fills it in. Not a literal: dz writes C that does not compile for an array field
+    // in a C struct literal (T-0744).
+    let mut c: native::SDL_RendererInfo
+    if native::SDL_GetRenderDriverInfo(index, &mut c) != 0 {
+        return error("SDL_GetRenderDriverInfo: {}", get_error())
+    }
+    return info_from_c(c)
+}
+
+fn info_from_c(c: native::SDL_RendererInfo) -> RendererInfo {
+    let mut formats = List<PixelFormat>()
+    for i in 0..(c.num_texture_formats as usize).min(16) {
+        formats.push(PixelFormat::from_value(c.texture_formats[i] as i64) or .UNKNOWN)
+    }
+    return RendererInfo{
+        name: text_of(c.name),
+        flags: c.flags as RendererFlags,
+        texture_formats: formats,
+        max_texture_width: c.max_texture_width,
+        max_texture_height: c.max_texture_height,
+    }
+}
+
+/// Draws to a window, made by `Renderer::create`. What it draws shows at `present`.
+pub struct Renderer {
+    pub(module) m:        ^mut native::SDL_Renderer
+    pub(module) m_handle: Rc<RendererHandle>
+
+    /// Create a 2D rendering context for a window.
+    ///
+    /// The library's `SDL_CreateRenderer`: `SDL_Renderer *SDL_CreateRenderer(SDL_Window *window, int index, unsigned int flags)`.
+    /// The first driver that can do what `flags` asks, or the one the `HINT_RENDER_DRIVER`
+    /// hint names. SDL's error if none can, or the window has a renderer already.
+    #[main_thread]
+    pub fn create(window: &Window, flags: RendererFlags) !-> Renderer {
+        let p = native::SDL_CreateRenderer(window.m, -1, flags as u32)
+        if p == null {
+            return error("SDL_CreateRenderer: {}", get_error())
+        }
+        // SDL_CreateRenderer's renderer is the caller's to destroy, and the handle is its
+        // one owner.
+        let handle = unsafe {
+            RendererHandle{ m: p, made: generation(), window: window.m_handle.clone() }
+        }
+        return Renderer{ m: p, m_handle: Rc<RendererHandle>(handle) }
+    }
+
+    /// Get information about a rendering context.
+    ///
+    /// The library's `SDL_GetRendererInfo`: `int SDL_GetRendererInfo(SDL_Renderer *renderer, SDL_RendererInfo *info)`.
+    #[main_thread]
+    pub fn info(&self) !-> RendererInfo {
+        // SDL fills it in. Not a literal: dz writes C that does not compile for an array field
+        // in a C struct literal (T-0744).
+        let mut c: native::SDL_RendererInfo
+        if native::SDL_GetRendererInfo(m, &mut c) != 0 {
+            return error("SDL_GetRendererInfo: {}", get_error())
+        }
+        return info_from_c(c)
+    }
+
+    /// Get the output size in pixels of a rendering context.
+    ///
+    /// The library's `SDL_GetRendererOutputSize`: `int SDL_GetRendererOutputSize(SDL_Renderer *renderer, int *w, int *h)`.
+    /// In pixels.
+    #[main_thread]
+    pub fn output_size(&self) !-> (i32, i32) {
+        let mut w: i32 = 0
+        let mut h: i32 = 0
+        if native::SDL_GetRendererOutputSize(m, &mut w, &mut h) != 0 {
+            return error("SDL_GetRendererOutputSize: {}", get_error())
+        }
+        return (w, h)
+    }
+
+    /// Create a texture for a rendering context.
+    ///
+    /// The library's `SDL_CreateTexture`: `SDL_Texture *SDL_CreateTexture(SDL_Renderer *renderer, unsigned int format, int access, int w, int h)`.
+    /// Its pixels are undefined until `update`, `lock` or drawing to it sets them.
+    #[main_thread]
+    pub fn create_texture(
+        &self,
+        format: PixelFormat,
+        access: TextureAccess,
+        w: i32,
+        h: i32
+    ) !-> Texture {
+        let p = native::SDL_CreateTexture(m, format as u32, access as i32, w, h)
+        return self.texture(p, "SDL_CreateTexture")
+    }
+
+    /// Create a texture from an existing surface.
+    ///
+    /// The library's `SDL_CreateTextureFromSurface`: `SDL_Texture *SDL_CreateTextureFromSurface(SDL_Renderer *renderer, SDL_Surface *surface)`.
+    /// A copy of the surface's pixels, which may be dropped after.
+    #[main_thread]
+    pub fn create_texture_from_surface(&self, surface: &Surface) !-> Texture {
+        let p = native::SDL_CreateTextureFromSurface(m, surface.m)
+        return self.texture(p, "SDL_CreateTextureFromSurface")
+    }
+
+    #[main_thread]
+    fn texture(&self, p: ^mut native::SDL_Texture, what: &str) !-> Texture {
+        if p == null {
+            return error("{}: {}", what, get_error())
+        }
+        // A texture SDL made is the caller's to destroy.
+        return unsafe {
+            Texture{ m: p, m_owner: m, m_renderer: m_handle.clone() }
+        }
+    }
+
+    /// Determine whether a renderer supports the use of render targets.
+    ///
+    /// The library's `SDL_RenderTargetSupported`: `SDL_bool SDL_RenderTargetSupported(SDL_Renderer *renderer)`.
+    #[main_thread]
+    pub fn target_supported(&self) -> bool {
+        return native::SDL_RenderTargetSupported(m) == .SDL_TRUE
+    }
+
+    /// Set a texture as the current rendering target.
+    ///
+    /// The library's `SDL_SetRenderTarget`: `int SDL_SetRenderTarget(SDL_Renderer *renderer, SDL_Texture *texture)`.
+    /// A texture made with `.TARGET` by this renderer, or `none` for the window. SDL takes
+    /// the target back to the window when that texture is destroyed.
+    #[main_thread]
+    pub fn set_target(&self, texture: (&Texture)?) !-> void {
+        let mut r = 0
+        if let &t = texture {
+            r = native::SDL_SetRenderTarget(m, t.m)
+        } else {
+            r = native::SDL_SetRenderTarget(m, null)
+        }
+        if r != 0 {
+            return error("SDL_SetRenderTarget: {}", get_error())
+        }
+    }
+
+    /// Set a device independent resolution for rendering.
+    ///
+    /// The library's `SDL_RenderSetLogicalSize`: `int SDL_RenderSetLogicalSize(SDL_Renderer *renderer, int w, int h)`.
+    #[main_thread]
+    pub fn set_logical_size(&self, w: i32, h: i32) !-> void {
+        if native::SDL_RenderSetLogicalSize(m, w, h) != 0 {
+            return error("SDL_RenderSetLogicalSize: {}", get_error())
+        }
+    }
+
+    /// Get device independent resolution for rendering.
+    ///
+    /// The library's `SDL_RenderGetLogicalSize`: `void SDL_RenderGetLogicalSize(SDL_Renderer *renderer, int *w, int *h)`.
+    /// (0, 0) when none is set.
+    #[main_thread]
+    pub fn logical_size(&self) -> (i32, i32) {
+        let mut w: i32 = 0
+        let mut h: i32 = 0
+        native::SDL_RenderGetLogicalSize(m, &mut w, &mut h)
+        return (w, h)
+    }
+
+    /// Set whether to force integer scales for resolution-independent rendering.
+    ///
+    /// The library's `SDL_RenderSetIntegerScale`: `int SDL_RenderSetIntegerScale(SDL_Renderer *renderer, SDL_bool enable)`.
+    #[main_thread]
+    pub fn set_integer_scale(&self, enable: bool) !-> void {
+        if native::SDL_RenderSetIntegerScale(m, sdl_bool(enable)) != 0 {
+            return error("SDL_RenderSetIntegerScale: {}", get_error())
+        }
+    }
+
+    /// Get whether integer scales are forced for resolution-independent rendering.
+    ///
+    /// The library's `SDL_RenderGetIntegerScale`: `SDL_bool SDL_RenderGetIntegerScale(SDL_Renderer *renderer)`.
+    #[main_thread]
+    pub fn integer_scale(&self) -> bool {
+        return native::SDL_RenderGetIntegerScale(m) == .SDL_TRUE
+    }
+
+    /// Set the drawing area for rendering on the current target.
+    ///
+    /// The library's `SDL_RenderSetViewport`: `int SDL_RenderSetViewport(SDL_Renderer *renderer, const SDL_Rect *rect)`.
+    /// `none` for the whole target.
+    #[main_thread]
+    pub fn set_viewport(&self, rect: Rect?) !-> void {
+        let mut r = 0
+        if let v = rect {
+            let c = rect_to_c(v)
+            r = native::SDL_RenderSetViewport(m, &c)
+        } else {
+            r = native::SDL_RenderSetViewport(m, null)
+        }
+        if r != 0 {
+            return error("SDL_RenderSetViewport: {}", get_error())
+        }
+    }
+
+    /// Get the drawing area for the current target.
+    ///
+    /// The library's `SDL_RenderGetViewport`: `void SDL_RenderGetViewport(SDL_Renderer *renderer, SDL_Rect *rect)`.
+    #[main_thread]
+    pub fn viewport(&self) -> Rect {
+        let mut c = native::SDL_Rect{ x: 0, y: 0, w: 0, h: 0 }
+        native::SDL_RenderGetViewport(m, &mut c)
+        return rect_from_c(c)
+    }
+
+    /// Set the clip rectangle for rendering on the specified target.
+    ///
+    /// The library's `SDL_RenderSetClipRect`: `int SDL_RenderSetClipRect(SDL_Renderer *renderer, const SDL_Rect *rect)`.
+    /// `none` clips nothing.
+    #[main_thread]
+    pub fn set_clip_rect(&self, rect: Rect?) !-> void {
+        let mut r = 0
+        if let v = rect {
+            let c = rect_to_c(v)
+            r = native::SDL_RenderSetClipRect(m, &c)
+        } else {
+            r = native::SDL_RenderSetClipRect(m, null)
+        }
+        if r != 0 {
+            return error("SDL_RenderSetClipRect: {}", get_error())
+        }
+    }
+
+    /// Get the clip rectangle for the current target.
+    ///
+    /// The library's `SDL_RenderGetClipRect`: `void SDL_RenderGetClipRect(SDL_Renderer *renderer, SDL_Rect *rect)`.
+    /// `none` when clipping is off.
+    #[main_thread]
+    pub fn clip_rect(&self) -> Rect? {
+        if native::SDL_RenderIsClipEnabled(m) == .SDL_FALSE {
+            return none
+        }
+        let mut c = native::SDL_Rect{ x: 0, y: 0, w: 0, h: 0 }
+        native::SDL_RenderGetClipRect(m, &mut c)
+        return rect_from_c(c)
+    }
+
+    /// Get whether clipping is enabled on the given renderer.
+    ///
+    /// The library's `SDL_RenderIsClipEnabled`: `SDL_bool SDL_RenderIsClipEnabled(SDL_Renderer *renderer)`.
+    #[main_thread]
+    pub fn is_clip_enabled(&self) -> bool {
+        return native::SDL_RenderIsClipEnabled(m) == .SDL_TRUE
+    }
+
+    /// Set the drawing scale for rendering on the current target.
+    ///
+    /// The library's `SDL_RenderSetScale`: `int SDL_RenderSetScale(SDL_Renderer *renderer, float scaleX, float scaleY)`.
+    #[main_thread]
+    pub fn set_scale(&self, scale_x: f32, scale_y: f32) !-> void {
+        if native::SDL_RenderSetScale(m, scale_x, scale_y) != 0 {
+            return error("SDL_RenderSetScale: {}", get_error())
+        }
+    }
+
+    /// Get the drawing scale for the current target.
+    ///
+    /// The library's `SDL_RenderGetScale`: `void SDL_RenderGetScale(SDL_Renderer *renderer, float *scaleX, float *scaleY)`.
+    #[main_thread]
+    pub fn scale(&self) -> (f32, f32) {
+        let mut x: f32 = 1
+        let mut y: f32 = 1
+        native::SDL_RenderGetScale(m, &mut x, &mut y)
+        return (x, y)
+    }
+
+    /// Get logical coordinates of point in renderer when given real coordinates of
+    ///
+    /// The library's `SDL_RenderWindowToLogical`: `void SDL_RenderWindowToLogical(SDL_Renderer *renderer, int windowX, int windowY, float *logicalX, float *logicalY)`.
+    #[main_thread]
+    pub fn window_to_logical(&self, window_x: i32, window_y: i32) -> FPoint {
+        let mut p = FPoint{ x: 0, y: 0 }
+        native::SDL_RenderWindowToLogical(m, window_x, window_y, &mut p.x, &mut p.y)
+        return p
+    }
+
+    /// Get real coordinates of point in window when given logical coordinates of
+    ///
+    /// The library's `SDL_RenderLogicalToWindow`: `void SDL_RenderLogicalToWindow(SDL_Renderer *renderer, float logicalX, float logicalY, int *windowX, int *windowY)`.
+    #[main_thread]
+    pub fn logical_to_window(&self, logical_x: f32, logical_y: f32) -> Point {
+        let mut p = Point{ x: 0, y: 0 }
+        native::SDL_RenderLogicalToWindow(m, logical_x, logical_y, &mut p.x, &mut p.y)
+        return p
+    }
+
+    /// Set the color used for drawing operations (Rect, Line and Clear).
+    ///
+    /// The library's `SDL_SetRenderDrawColor`: `int SDL_SetRenderDrawColor(SDL_Renderer *renderer, unsigned char r, unsigned char g, unsigned char b, unsigned char a)`.
+    /// What `clear`, the lines, points and rectangles draw with.
+    #[main_thread]
+    pub fn set_draw_color(&self, c: Color) {
+        // SDL fails only for a renderer that is not one, which a `Renderer` always is.
+        native::SDL_SetRenderDrawColor(m, c.r, c.g, c.b, c.a)
+    }
+
+    /// Get the color used for drawing operations (Rect, Line and Clear).
+    ///
+    /// The library's `SDL_GetRenderDrawColor`: `int SDL_GetRenderDrawColor(SDL_Renderer *renderer, unsigned char *r, unsigned char *g, unsigned char *b, unsigned char *a)`.
+    #[main_thread]
+    pub fn draw_color(&self) -> Color {
+        let mut c = Color{ r: 0, g: 0, b: 0 }
+        native::SDL_GetRenderDrawColor(m, &mut c.r, &mut c.g, &mut c.b, &mut c.a)
+        return c
+    }
+
+    /// Set the blend mode used for drawing operations (Fill and Line).
+    ///
+    /// The library's `SDL_SetRenderDrawBlendMode`: `int SDL_SetRenderDrawBlendMode(SDL_Renderer *renderer, SDL_BlendMode blendMode)`.
+    #[main_thread]
+    pub fn set_draw_blend_mode(&self, mode: BlendMode) !-> void {
+        if native::SDL_SetRenderDrawBlendMode(m, blend_mode_to_c(mode)) != 0 {
+            return error("SDL_SetRenderDrawBlendMode: {}", get_error())
+        }
+    }
+
+    /// Get the blend mode used for drawing operations.
+    ///
+    /// The library's `SDL_GetRenderDrawBlendMode`: `int SDL_GetRenderDrawBlendMode(SDL_Renderer *renderer, SDL_BlendMode *blendMode)`.
+    #[main_thread]
+    pub fn draw_blend_mode(&self) -> BlendMode {
+        let mut mode = native::SDL_BlendMode::SDL_BLENDMODE_NONE
+        native::SDL_GetRenderDrawBlendMode(m, &mut mode)
+        return BlendMode::from_value(mode as i64) or .INVALID
+    }
+
+    // What draws fails only for a renderer or texture that is not one, which a `Renderer` and
+    // a `Texture` always are, or for a texture of another renderer, a panic here. So it
+    // returns nothing: a frame's hundred draws are not a hundred `or`s. A device lost, as
+    // Direct3D's may be, is said by `RenderTargetsResetEvent` and `RenderDeviceResetEvent`.
+
+    /// Clear the current rendering target with the drawing color.
+    ///
+    /// The library's `SDL_RenderClear`: `int SDL_RenderClear(SDL_Renderer *renderer)`.
+    /// The whole target, in the draw colour, whatever the viewport and clip.
+    #[main_thread]
+    pub fn clear(&self) {
+        native::SDL_RenderClear(m)
+    }
+
+    /// Draw a point on the current rendering target at subpixel precision.
+    ///
+    /// The library's `SDL_RenderDrawPointF`: `int SDL_RenderDrawPointF(SDL_Renderer *renderer, float x, float y)`.
+    #[main_thread]
+    pub fn draw_point(&self, x: f32, y: f32) {
+        native::SDL_RenderDrawPointF(m, x, y)
+    }
+
+    /// Draw multiple points on the current rendering target at subpixel precision.
+    ///
+    /// The library's `SDL_RenderDrawPointsF`: `int SDL_RenderDrawPointsF(SDL_Renderer *renderer, const SDL_FPoint *points, int count)`.
+    #[main_thread]
+    pub fn draw_points(&self, points: &[]FPoint) {
+        let cs = fpoints_to_c(points)
+        native::SDL_RenderDrawPointsF(m, fslice_ptr(&cs), cs.len() as i32)
+    }
+
+    /// Draw a line on the current rendering target at subpixel precision.
+    ///
+    /// The library's `SDL_RenderDrawLineF`: `int SDL_RenderDrawLineF(SDL_Renderer *renderer, float x1, float y1, float x2, float y2)`.
+    #[main_thread]
+    pub fn draw_line(&self, x1: f32, y1: f32, x2: f32, y2: f32) {
+        native::SDL_RenderDrawLineF(m, x1, y1, x2, y2)
+    }
+
+    /// Draw a series of connected lines on the current rendering target at
+    ///
+    /// The library's `SDL_RenderDrawLinesF`: `int SDL_RenderDrawLinesF(SDL_Renderer *renderer, const SDL_FPoint *points, int count)`.
+    /// From each point to the next.
+    #[main_thread]
+    pub fn draw_lines(&self, points: &[]FPoint) {
+        let cs = fpoints_to_c(points)
+        native::SDL_RenderDrawLinesF(m, fslice_ptr(&cs), cs.len() as i32)
+    }
+
+    /// Draw a rectangle on the current rendering target at subpixel precision.
+    ///
+    /// The library's `SDL_RenderDrawRectF`: `int SDL_RenderDrawRectF(SDL_Renderer *renderer, const SDL_FRect *rect)`.
+    /// Its outline.
+    #[main_thread]
+    pub fn draw_rect(&self, rect: FRect) {
+        let c = frect_to_c(rect)
+        native::SDL_RenderDrawRectF(m, &c)
+    }
+
+    /// Draw some number of rectangles on the current rendering target at subpixel
+    ///
+    /// The library's `SDL_RenderDrawRectsF`: `int SDL_RenderDrawRectsF(SDL_Renderer *renderer, const SDL_FRect *rects, int count)`.
+    #[main_thread]
+    pub fn draw_rects(&self, rects: &[]FRect) {
+        let cs = frects_to_c(rects)
+        native::SDL_RenderDrawRectsF(m, unsafe {
+            cs.as_slice().ptr
+        }, cs.len() as i32)
+    }
+
+    /// Fill a rectangle on the current rendering target with the drawing color at
+    ///
+    /// The library's `SDL_RenderFillRectF`: `int SDL_RenderFillRectF(SDL_Renderer *renderer, const SDL_FRect *rect)`.
+    #[main_thread]
+    pub fn fill_rect(&self, rect: FRect) {
+        let c = frect_to_c(rect)
+        native::SDL_RenderFillRectF(m, &c)
+    }
+
+    /// Fill some number of rectangles on the current rendering target with the
+    ///
+    /// The library's `SDL_RenderFillRectsF`: `int SDL_RenderFillRectsF(SDL_Renderer *renderer, const SDL_FRect *rects, int count)`.
+    #[main_thread]
+    pub fn fill_rects(&self, rects: &[]FRect) {
+        let cs = frects_to_c(rects)
+        native::SDL_RenderFillRectsF(m, unsafe {
+            cs.as_slice().ptr
+        }, cs.len() as i32)
+    }
+
+    /// Copy a portion of the texture to the current rendering target at subpixel
+    ///
+    /// The library's `SDL_RenderCopyF`: `int SDL_RenderCopyF(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_Rect *srcrect, const SDL_FRect *dstrect)`.
+    /// `src` of the texture, or all of it, onto `dst`, or the whole target. A panic for a
+    /// texture of another renderer.
+    #[main_thread]
+    pub fn copy(&self, texture: &Texture, src: Rect?, dst: FRect?) {
+        self.mine(texture)
+        let mut s = native::SDL_Rect{ x: 0, y: 0, w: 0, h: 0 }
+        let mut d = native::SDL_FRect{ x: 0, y: 0, w: 0, h: 0 }
+        let mut sp: ^native::SDL_Rect = null
+        let mut dp: ^native::SDL_FRect = null
+        if let v = src {
+            s = rect_to_c(v)
+            sp = &s
+        }
+        if let v = dst {
+            d = frect_to_c(v)
+            dp = &d
+        }
+        native::SDL_RenderCopyF(m, texture.m, sp, dp)
+    }
+
+    /// Copy a portion of the source texture to the current rendering target, with
+    ///
+    /// The library's `SDL_RenderCopyExF`: `int SDL_RenderCopyExF(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_Rect *srcrect, const SDL_FRect *dstrect, double angle, const SDL_FPoint *center, SDL_RendererFlip flip)`.
+    /// As `copy`, turned `angle` degrees clockwise about `center` of `dst`, or its middle,
+    /// and mirrored as `flip` says.
+    #[main_thread]
+    pub fn copy_ex(
+        &self,
+        texture: &Texture,
+        src: Rect?,
+        dst: FRect?,
+        angle: f64,
+        center: FPoint?,
+        flip: Flip
+    ) {
+        self.mine(texture)
+        let mut s = native::SDL_Rect{ x: 0, y: 0, w: 0, h: 0 }
+        let mut d = native::SDL_FRect{ x: 0, y: 0, w: 0, h: 0 }
+        let mut c = native::SDL_FPoint{ x: 0, y: 0 }
+        let mut sp: ^native::SDL_Rect = null
+        let mut dp: ^native::SDL_FRect = null
+        let mut cp: ^native::SDL_FPoint = null
+        if let v = src {
+            s = rect_to_c(v)
+            sp = &s
+        }
+        if let v = dst {
+            d = frect_to_c(v)
+            dp = &d
+        }
+        if let v = center {
+            c = fpoint_to_c(v)
+            cp = &c
+        }
+        native::SDL_RenderCopyExF(m, texture.m, sp, dp, angle, cp, flip_to_c(flip))
+    }
+
+    /// Render a list of triangles, optionally using a texture and indices into the
+    ///
+    /// The library's `SDL_RenderGeometry`: `int SDL_RenderGeometry(SDL_Renderer *renderer, SDL_Texture *texture, const SDL_Vertex *vertices, int num_vertices, const int *indices, int num_indices)`.
+    /// Triangles, of `vertices` three at a time, or of the three each of `indices` names;
+    /// textured if there is a texture. A panic for an index past `vertices`, or a texture of
+    /// another renderer.
+    #[main_thread]
+    pub fn geometry(&self, texture: (&Texture)?, vertices: &[]Vertex, indices: &[]i32) !-> void {
+        for i in indices {
+            if i < 0 || i as usize >= vertices.len {
+                panic!("index {} is past the {} vertices", i, vertices.len)
+            }
+        }
+        let mut cs = List<native::SDL_Vertex>()
+        for v in vertices {
+            cs.push(vertex_to_c(v))
+        }
+        let mut t: ^mut native::SDL_Texture = null
+        if let &tex = texture {
+            self.mine(tex)
+            t = tex.m
+        }
+        let vp = unsafe {
+            cs.as_slice().ptr
+        }
+        let mut ip: ^i32 = null
+        if indices.len > 0 {
+            ip = unsafe {
+                indices.ptr
+            }
+        }
+        if native::SDL_RenderGeometry(m, t, vp, cs.len() as i32, ip, indices.len as i32) != 0 {
+            return error("SDL_RenderGeometry: {}", get_error())
+        }
+    }
+
+    /// Read pixels from the current rendering target to an array of pixels.
+    ///
+    /// The library's `SDL_RenderReadPixels`: `int SDL_RenderReadPixels(SDL_Renderer *renderer, const SDL_Rect *rect, unsigned int format, void *pixels, int pitch)`.
+    /// `rect` of the target, or all of it, into `pixels` as `format`, a row each `pitch`
+    /// bytes. Slow: for screenshots. A panic unless `pixels` holds every row.
+    #[main_thread]
+    pub fn read_pixels(
+        &self,
+        rect: Rect?,
+        format: PixelFormat,
+        pixels: &mut []u8,
+        pitch: i32
+    ) !-> void {
+        let mut h: i32 = 0
+        let mut c = native::SDL_Rect{ x: 0, y: 0, w: 0, h: 0 }
+        let mut cp: ^native::SDL_Rect = null
+        if let v = rect {
+            c = rect_to_c(v)
+            cp = &c
+            h = v.h
+        } else {
+            let (_, oh) = self.output_size() or return
+            h = oh
+        }
+        if pitch < 0 || h < 0 || pitch as usize * h as usize > pixels.len {
+            panic!("{} rows of {} bytes do not fit in {}", h, pitch, pixels.len)
+        }
+        let p = unsafe {
+            pixels.ptr as ^mut void
+        }
+        if native::SDL_RenderReadPixels(m, cp, format as u32, p, pitch) != 0 {
+            return error("SDL_RenderReadPixels: {}", get_error())
+        }
+    }
+
+    /// Update the screen with any rendering performed since the previous call.
+    ///
+    /// The library's `SDL_RenderPresent`: `void SDL_RenderPresent(SDL_Renderer *renderer)`.
+    /// What was drawn since the last, to the window. Draw it all again before the next:
+    /// what the target holds after is undefined.
+    #[main_thread]
+    pub fn present(&self) {
+        native::SDL_RenderPresent(m)
+    }
+
+    /// Force the rendering context to flush any pending commands to the underlying
+    ///
+    /// The library's `SDL_RenderFlush`: `int SDL_RenderFlush(SDL_Renderer *renderer)`.
+    #[main_thread]
+    pub fn flush(&self) !-> void {
+        if native::SDL_RenderFlush(m) != 0 {
+            return error("SDL_RenderFlush: {}", get_error())
+        }
+    }
+
+    /// Toggle VSync of the given renderer.
+    ///
+    /// The library's `SDL_RenderSetVSync`: `int SDL_RenderSetVSync(SDL_Renderer *renderer, int vsync)`.
+    #[main_thread]
+    pub fn set_vsync(&self, vsync: bool) !-> void {
+        let on = if vsync {
+            1
+        } else {
+            0
+        }
+        if native::SDL_RenderSetVSync(m, on) != 0 {
+            return error("SDL_RenderSetVSync: {}", get_error())
+        }
+    }
+
+    /// A texture of another renderer: SDL would refuse it, and a program means this one.
+    fn mine(&self, texture: &Texture) {
+        if texture.m_owner != m {
+            panic!("the texture is another renderer's")
+        }
+    }
+}
+
+/// SDL's `SDL_RendererFlip`, which C passes as the bits it is made of, both at once too,
+/// which none of its constants names.
+fn flip_to_c(f: Flip) -> native::SDL_RendererFlip {
+    let mut c = native::SDL_RendererFlip::SDL_FLIP_NONE
+    // A C enum holds any value of its type, and SDL reads both bits of one.
+    let p: ^mut native::SDL_RendererFlip = &mut c
+    unsafe {
+        (p as ^mut i32)[0] = f as i32
+    }
+    return c
+}
+
+/// An image on the GPU, made by a `Renderer` and destroyed when it goes out of scope
+/// (`SDL_DestroyTexture`). It keeps its renderer.
+pub struct Texture {
+    pub(module) m:          own ^mut native::SDL_Texture
+    // The renderer that made it, which alone may draw it.
+    pub(module) m_owner:    ^mut native::SDL_Renderer
+    pub(module) m_renderer: Rc<RendererHandle>
+
+    /// Query the attributes of a texture.
+    ///
+    /// The library's `SDL_QueryTexture`: `int SDL_QueryTexture(SDL_Texture *texture, unsigned int *format, int *access, int *w, int *h)`.
+    #[main_thread]
+    pub fn format(&self) -> PixelFormat {
+        let mut f: u32 = 0
+        native::SDL_QueryTexture(m, &mut f, null, null, null)
+        return PixelFormat::from_value(f as i64) or .UNKNOWN
+    }
+
+    /// Query the attributes of a texture.
+    ///
+    /// The library's `SDL_QueryTexture`: `int SDL_QueryTexture(SDL_Texture *texture, unsigned int *format, int *access, int *w, int *h)`.
+    #[main_thread]
+    pub fn access(&self) -> TextureAccess {
+        let mut a: i32 = 0
+        native::SDL_QueryTexture(m, null, &mut a, null, null)
+        return TextureAccess::from_value(a as i64) or .STATIC
+    }
+
+    /// Query the attributes of a texture.
+    ///
+    /// The library's `SDL_QueryTexture`: `int SDL_QueryTexture(SDL_Texture *texture, unsigned int *format, int *access, int *w, int *h)`.
+    /// Its width and height, in pixels.
+    #[main_thread]
+    pub fn size(&self) -> (i32, i32) {
+        let mut w: i32 = 0
+        let mut h: i32 = 0
+        native::SDL_QueryTexture(m, null, null, &mut w, &mut h)
+        return (w, h)
+    }
+
+    /// Set an additional color value multiplied into render copy operations.
+    ///
+    /// The library's `SDL_SetTextureColorMod`: `int SDL_SetTextureColorMod(SDL_Texture *texture, unsigned char r, unsigned char g, unsigned char b)`.
+    #[main_thread]
+    pub fn set_color_mod(&self, r: u8, g: u8, b: u8) !-> void {
+        if native::SDL_SetTextureColorMod(m, r, g, b) != 0 {
+            return error("SDL_SetTextureColorMod: {}", get_error())
+        }
+    }
+
+    /// Get the additional color value multiplied into render copy operations.
+    ///
+    /// The library's `SDL_GetTextureColorMod`: `int SDL_GetTextureColorMod(SDL_Texture *texture, unsigned char *r, unsigned char *g, unsigned char *b)`.
+    #[main_thread]
+    pub fn color_mod(&self) -> (u8, u8, u8) {
+        let mut r: u8 = 255
+        let mut g: u8 = 255
+        let mut b: u8 = 255
+        native::SDL_GetTextureColorMod(m, &mut r, &mut g, &mut b)
+        return (r, g, b)
+    }
+
+    /// Set an additional alpha value multiplied into render copy operations.
+    ///
+    /// The library's `SDL_SetTextureAlphaMod`: `int SDL_SetTextureAlphaMod(SDL_Texture *texture, unsigned char alpha)`.
+    #[main_thread]
+    pub fn set_alpha_mod(&self, alpha: u8) !-> void {
+        if native::SDL_SetTextureAlphaMod(m, alpha) != 0 {
+            return error("SDL_SetTextureAlphaMod: {}", get_error())
+        }
+    }
+
+    /// Get the additional alpha value multiplied into render copy operations.
+    ///
+    /// The library's `SDL_GetTextureAlphaMod`: `int SDL_GetTextureAlphaMod(SDL_Texture *texture, unsigned char *alpha)`.
+    #[main_thread]
+    pub fn alpha_mod(&self) -> u8 {
+        let mut a: u8 = 255
+        native::SDL_GetTextureAlphaMod(m, &mut a)
+        return a
+    }
+
+    /// Set the blend mode for a texture, used by SDL_RenderCopy().
+    ///
+    /// The library's `SDL_SetTextureBlendMode`: `int SDL_SetTextureBlendMode(SDL_Texture *texture, SDL_BlendMode blendMode)`.
+    #[main_thread]
+    pub fn set_blend_mode(&self, mode: BlendMode) !-> void {
+        if native::SDL_SetTextureBlendMode(m, blend_mode_to_c(mode)) != 0 {
+            return error("SDL_SetTextureBlendMode: {}", get_error())
+        }
+    }
+
+    /// Get the blend mode used for texture copy operations.
+    ///
+    /// The library's `SDL_GetTextureBlendMode`: `int SDL_GetTextureBlendMode(SDL_Texture *texture, SDL_BlendMode *blendMode)`.
+    #[main_thread]
+    pub fn blend_mode(&self) -> BlendMode {
+        let mut mode = native::SDL_BlendMode::SDL_BLENDMODE_NONE
+        native::SDL_GetTextureBlendMode(m, &mut mode)
+        return BlendMode::from_value(mode as i64) or .INVALID
+    }
+
+    /// Set the scale mode used for texture scale operations.
+    ///
+    /// The library's `SDL_SetTextureScaleMode`: `int SDL_SetTextureScaleMode(SDL_Texture *texture, SDL_ScaleMode scaleMode)`.
+    #[main_thread]
+    pub fn set_scale_mode(&self, mode: ScaleMode) !-> void {
+        if native::SDL_SetTextureScaleMode(m, scale_mode_to_c(mode)) != 0 {
+            return error("SDL_SetTextureScaleMode: {}", get_error())
+        }
+    }
+
+    /// Get the scale mode used for texture scale operations.
+    ///
+    /// The library's `SDL_GetTextureScaleMode`: `int SDL_GetTextureScaleMode(SDL_Texture *texture, SDL_ScaleMode *scaleMode)`.
+    #[main_thread]
+    pub fn scale_mode(&self) -> ScaleMode {
+        let mut mode = native::SDL_ScaleMode::SDL_ScaleModeNearest
+        native::SDL_GetTextureScaleMode(m, &mut mode)
+        return ScaleMode::from_value(mode as i64) or .NEAREST
+    }
+
+    /// Update the given texture rectangle with new pixel data.
+    ///
+    /// The library's `SDL_UpdateTexture`: `int SDL_UpdateTexture(SDL_Texture *texture, const SDL_Rect *rect, const void *pixels, int pitch)`.
+    /// `rect` of it, or all of it, from `pixels` in the texture's format, a row each `pitch`
+    /// bytes. Slow for a `.STREAMING` texture, which `lock` is for. A panic unless `pixels`
+    /// holds every row.
+    #[main_thread]
+    pub fn update(&self, rect: Rect?, pixels: &[]u8, pitch: i32) !-> void {
+        let mut c = native::SDL_Rect{ x: 0, y: 0, w: 0, h: 0 }
+        let mut cp: ^native::SDL_Rect = null
+        let mut h: i32 = 0
+        if let v = rect {
+            c = rect_to_c(v)
+            cp = &c
+            h = v.h
+        } else {
+            let (_, th) = self.size()
+            h = th
+        }
+        if pitch < 0 || h < 0 || pitch as usize * h as usize > pixels.len {
+            panic!("{} rows of {} bytes are past the {} given", h, pitch, pixels.len)
+        }
+        let p = unsafe {
+            pixels.ptr as ^void
+        }
+        if native::SDL_UpdateTexture(m, cp, p, pitch) != 0 {
+            return error("SDL_UpdateTexture: {}", get_error())
+        }
+    }
+
+    /// Lock a portion of the texture for **write-only** pixel access.
+    ///
+    /// The library's `SDL_LockTexture`: `int SDL_LockTexture(SDL_Texture *texture, const SDL_Rect *rect, void **pixels, int *pitch)`.
+    /// `rect` of a `.STREAMING` texture, or all of it, to write: its pixels until the
+    /// `TextureLock` goes out of scope, which sends them to the GPU. What it holds before is
+    /// undefined, so write every pixel.
+    #[main_thread]
+    pub fn lock(&mut self, rect: Rect?) !-> TextureLock in self {
+        let mut c = native::SDL_Rect{ x: 0, y: 0, w: 0, h: 0 }
+        let mut cp: ^native::SDL_Rect = null
+        let mut h: i32 = 0
+        if let v = rect {
+            c = rect_to_c(v)
+            cp = &c
+            h = v.h
+        } else {
+            let (_, th) = self.size()
+            h = th
+        }
+        let mut p: ^mut void = null
+        let mut pitch: i32 = 0
+        if native::SDL_LockTexture(m, cp, &mut p, &mut pitch) != 0 {
+            return error("SDL_LockTexture: {}", get_error())
+        }
+        // SDL's buffer for the locked rows, `h` of `pitch` bytes, the texture's until the
+        // lock's drop unlocks it: a view of the texture, as the signature says.
+        return unsafe {
+            TextureLock{ m_texture: m, pixels: (p as ^mut u8)[0..pitch as usize * h as usize], pitch: pitch }
+        }
+    }
+}
+
+impl Drop for Texture {
+    /// Destroy the specified texture.
+    ///
+    /// The library's `SDL_DestroyTexture`: `void SDL_DestroyTexture(SDL_Texture *texture)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        let made = if let &r = m_renderer {
+            r.made
+        } else {
+            0
+        }
+        if alive(made) {
+            native::SDL_DestroyTexture(m)
+        }
+    }
+}
+
+/// A texture's pixels to write, from `Texture::lock`: `pixels`, rows of `pitch` bytes, sent
+/// to the GPU when it goes out of scope (`SDL_UnlockTexture`).
+pub view struct TextureLock {
+    pub(module) m_texture: ^mut native::SDL_Texture
+    pub pixels:            &mut []u8
+    pub pitch:             i32
+}
+
+impl Drop for TextureLock {
+    /// Unlock a texture, uploading the changes to video memory, if needed.
+    ///
+    /// The library's `SDL_UnlockTexture`: `void SDL_UnlockTexture(SDL_Texture *texture)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        native::SDL_UnlockTexture(m_texture)
+    }
+}

@@ -1,0 +1,451 @@
+// Sound: a device a program queues samples to, or reads them from; WAV files; and streams that
+// convert samples from one format, rate and channel count to another.
+//
+// A device here is fed from the program's own thread with `queue`, as SDL 3's are: SDL's
+// callback runs on a thread of SDL's, which would need every piece of state it touches to be
+// shared, so it is not bound. A game queues a frame's worth, or more, each frame.
+//
+// Not bound: `SDL_AudioInit`, `SDL_AudioQuit`: `init_sub_system(.{ .AUDIO })` and
+// `quit_sub_system`.
+// Not bound: `SDL_OpenAudio`, `SDL_GetAudioStatus`, `SDL_PauseAudio`, `SDL_LockAudio`,
+// `SDL_UnlockAudio`, `SDL_CloseAudio`, `SDL_MixAudio`: SDL 1's single device, device 1, which
+// an `AudioDevice` is too.
+// Not bound: `SDL_LockAudioDevice`, `SDL_UnlockAudioDevice`: they hold the callback off, and
+// it is not bound.
+// Not bound: `SDL_BuildAudioCVT`, `SDL_ConvertAudio`: `AudioStream` converts, in pieces of
+// any size.
+
+/// The most `mix_audio`'s volume can be, which mixes at full volume.
+pub const MIX_MAXVOLUME: i32 = 128
+
+/// The library's `SDL_AudioSpec`: what samples are, as a device or a WAV file has them.
+pub struct AudioSpec {
+    /// Samples a second for each channel: 44100, 48000.
+    pub freq:   i32
+    pub format: AudioFormat
+    /// 1 for mono, 2 for stereo, up to 8.
+    pub channels: u8
+    /// How many samples a device reads at once, each channel's; a power of two. A device
+    /// with fewer has less latency, and needs feeding more often.
+    pub samples: u16 = 4096
+}
+
+pub(module) fn audio_spec_to_c(s: AudioSpec) -> native::SDL_AudioSpec {
+    return native::SDL_AudioSpec{
+        freq: s.freq,
+        format: s.format as u16,
+        channels: s.channels,
+        silence: 0,
+        samples: s.samples,
+        padding: 0,
+        size: 0,
+        callback: none,
+        userdata: null,
+    }
+}
+
+pub(module) fn audio_spec_from_c(c: native::SDL_AudioSpec) -> AudioSpec {
+    return AudioSpec{
+        freq: c.freq,
+        format: AudioFormat::from_value(c.format as i64) or .S16LSB,
+        channels: c.channels,
+        samples: c.samples,
+    }
+}
+
+fn empty_spec() -> native::SDL_AudioSpec {
+    return audio_spec_to_c(AudioSpec{ freq: 0, format: .S16LSB, channels: 0, samples: 0 })
+}
+
+fn capture(is_capture: bool) -> i32 {
+    if is_capture {
+        return 1
+    }
+    return 0
+}
+
+/// Use this function to get the number of built-in audio drivers.
+///
+/// The library's `SDL_GetNumAudioDrivers`: `int SDL_GetNumAudioDrivers(void)`.
+#[main_thread]
+pub fn get_num_audio_drivers() -> i32 {
+    return native::SDL_GetNumAudioDrivers()
+}
+
+/// Use this function to get the name of a built in audio driver.
+///
+/// The library's `SDL_GetAudioDriver`: `const char *SDL_GetAudioDriver(int index)`.
+/// `none` past the last.
+#[main_thread]
+pub fn get_audio_driver(index: i32) -> String? {
+    return text_or_none(native::SDL_GetAudioDriver(index))
+}
+
+/// Get the name of the current audio driver.
+///
+/// The library's `SDL_GetCurrentAudioDriver`: `const char *SDL_GetCurrentAudioDriver(void)`.
+/// `none` before `init(.{ .AUDIO })`.
+#[main_thread]
+pub fn get_current_audio_driver() -> String? {
+    return text_or_none(native::SDL_GetCurrentAudioDriver())
+}
+
+/// Get the number of built-in audio devices.
+///
+/// The library's `SDL_GetNumAudioDevices`: `int SDL_GetNumAudioDevices(int iscapture)`.
+/// `none` where the system cannot list them, which does not mean there are none: open the
+/// default.
+#[main_thread]
+pub fn get_num_audio_devices(is_capture: bool) -> i32? {
+    let n = native::SDL_GetNumAudioDevices(capture(is_capture))
+    if n < 0 {
+        return none
+    }
+    return n
+}
+
+/// Get the human-readable name of a specific audio device.
+///
+/// The library's `SDL_GetAudioDeviceName`: `const char *SDL_GetAudioDeviceName(int index, int iscapture)`.
+/// The name `AudioDevice::open` takes; `none` past the last.
+#[main_thread]
+pub fn get_audio_device_name(index: i32, is_capture: bool) -> String? {
+    return text_or_none(native::SDL_GetAudioDeviceName(index, capture(is_capture)))
+}
+
+/// Get the preferred audio format of a specific audio device.
+///
+/// The library's `SDL_GetAudioDeviceSpec`: `int SDL_GetAudioDeviceSpec(int index, int iscapture, SDL_AudioSpec *spec)`.
+/// What it prefers.
+#[main_thread]
+pub fn get_audio_device_spec(index: i32, is_capture: bool) !-> AudioSpec {
+    let mut c = empty_spec()
+    if native::SDL_GetAudioDeviceSpec(index, capture(is_capture), &mut c) != 0 {
+        return error("SDL_GetAudioDeviceSpec: {}", get_error())
+    }
+    return audio_spec_from_c(c)
+}
+
+/// The default device's name, where the system says, and what it prefers, from
+/// `get_default_audio_info`.
+pub struct AudioDeviceInfo {
+    pub name: String?
+    pub spec: AudioSpec
+}
+
+/// Get the name and preferred format of the default audio device.
+///
+/// The library's `SDL_GetDefaultAudioInfo`: `int SDL_GetDefaultAudioInfo(char **name, SDL_AudioSpec *spec, int iscapture)`.
+#[main_thread]
+pub fn get_default_audio_info(is_capture: bool) !-> AudioDeviceInfo {
+    let mut name: ^mut i8 = null
+    let mut c = empty_spec()
+    if native::SDL_GetDefaultAudioInfo(&mut name, &mut c, capture(is_capture)) != 0 {
+        return error("SDL_GetDefaultAudioInfo: {}", get_error())
+    }
+    return AudioDeviceInfo{ name: take_text(name), spec: audio_spec_from_c(c) }
+}
+
+/// A device open to play or record, closed when it goes out of scope
+/// (`SDL_CloseAudioDevice`). It starts paused: `pause(false)` once there is something queued.
+pub struct AudioDevice {
+    pub(module) m_id:   u32
+    pub(module) m_made: u64
+    pub(module) m_spec: AudioSpec
+
+    /// Open a specific audio device.
+    ///
+    /// The library's `SDL_OpenAudioDevice`: `unsigned int SDL_OpenAudioDevice(const char *device, int iscapture, const SDL_AudioSpec *desired, SDL_AudioSpec *obtained, int allowed_changes)`.
+    /// The device named, as `get_audio_device_name` gives it, or the default for `none`.
+    /// SDL converts what is queued from `spec` to what the device takes, so `spec` is what
+    /// the program writes.
+    #[main_thread]
+    pub fn open(device: (&cstr)?, is_capture: bool, spec: AudioSpec) !-> AudioDevice {
+        let desired = audio_spec_to_c(spec)
+        let mut obtained = empty_spec()
+        let mut id: u32 = 0
+        if let &d = device {
+            id = native::SDL_OpenAudioDevice(d, capture(is_capture), &desired, &mut obtained, 0)
+        } else {
+            id = native::SDL_OpenAudioDevice(null, capture(is_capture), &desired, &mut obtained, 0)
+        }
+        if id == 0 {
+            return error("SDL_OpenAudioDevice: {}", get_error())
+        }
+        return AudioDevice{ m_id: id, m_made: generation(), m_spec: audio_spec_from_c(obtained) }
+    }
+
+    /// What was asked for, the format `queue` takes; `samples` is what the device reads at
+    /// once.
+    pub fn spec(&self) -> AudioSpec {
+        return m_spec
+    }
+
+    /// Use this function to get the current audio state of an audio device.
+    ///
+    /// The library's `SDL_GetAudioDeviceStatus`: `SDL_AudioStatus SDL_GetAudioDeviceStatus(unsigned int dev)`.
+    #[main_thread]
+    pub fn status(&self) -> AudioStatus {
+        let s = native::SDL_GetAudioDeviceStatus(m_id)
+        return AudioStatus::from_value(s as i64) or .STOPPED
+    }
+
+    /// Use this function to pause and unpause audio playback on a specified
+    ///
+    /// The library's `SDL_PauseAudioDevice`: `void SDL_PauseAudioDevice(unsigned int dev, int pause_on)`.
+    /// Paused, it plays silence, or records nothing.
+    #[main_thread]
+    pub fn pause(&self, paused: bool) {
+        let on = if paused {
+            1
+        } else {
+            0
+        }
+        native::SDL_PauseAudioDevice(m_id, on)
+    }
+
+    /// Queue more audio on non-callback devices.
+    ///
+    /// The library's `SDL_QueueAudio`: `int SDL_QueueAudio(unsigned int dev, const void *data, unsigned int len)`.
+    /// Samples to play, in `spec()`'s format, after those queued before; copied.
+    #[main_thread]
+    pub fn queue(&self, data: &[]u8) !-> void {
+        let p = unsafe {
+            data.ptr as ^void
+        }
+        if native::SDL_QueueAudio(m_id, p, data.len as u32) != 0 {
+            return error("SDL_QueueAudio: {}", get_error())
+        }
+    }
+
+    /// Dequeue more audio on non-callback devices.
+    ///
+    /// The library's `SDL_DequeueAudio`: `unsigned int SDL_DequeueAudio(unsigned int dev, void *data, unsigned int len)`.
+    /// Samples recorded, as many as fit in `data`; how many bytes it wrote.
+    #[main_thread]
+    pub fn dequeue(&self, data: &mut []u8) -> usize {
+        let p = unsafe {
+            data.ptr as ^mut void
+        }
+        return native::SDL_DequeueAudio(m_id, p, data.len as u32) as usize
+    }
+
+    /// Get the number of bytes of still-queued audio.
+    ///
+    /// The library's `SDL_GetQueuedAudioSize`: `unsigned int SDL_GetQueuedAudioSize(unsigned int dev)`.
+    /// Bytes queued to play, or recorded and not yet dequeued.
+    #[main_thread]
+    pub fn queued_size(&self) -> usize {
+        return native::SDL_GetQueuedAudioSize(m_id) as usize
+    }
+
+    /// Drop any queued audio data waiting to be sent to the hardware.
+    ///
+    /// The library's `SDL_ClearQueuedAudio`: `void SDL_ClearQueuedAudio(unsigned int dev)`.
+    #[main_thread]
+    pub fn clear_queued(&self) {
+        native::SDL_ClearQueuedAudio(m_id)
+    }
+}
+
+impl Drop for AudioDevice {
+    /// Use this function to shut down audio processing and close the audio device.
+    ///
+    /// The library's `SDL_CloseAudioDevice`: `void SDL_CloseAudioDevice(unsigned int dev)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        if alive(m_made) {
+            native::SDL_CloseAudioDevice(m_id)
+        }
+    }
+}
+
+/// A WAV file's samples, freed when it goes out of scope (`SDL_FreeWAV`).
+pub struct Wav {
+    pub(module) m:      own ^mut u8
+    pub(module) m_len:  u32
+    pub(module) m_spec: AudioSpec
+
+    /// Load the audio data of a WAVE file into memory.
+    ///
+    /// The library's `SDL_LoadWAV_RW`: `SDL_AudioSpec *SDL_LoadWAV_RW(SDL_RWops *src, int freesrc, SDL_AudioSpec *spec, unsigned char **audio_buf, unsigned int *audio_len)`.
+    /// SDL's `SDL_LoadWAV`, of a file: PCM, ADPCM and IEEE float.
+    #[main_thread]
+    pub fn load(file: &cstr) !-> Wav {
+        let rw = native::SDL_RWFromFile(file, "rb")
+        if rw == null {
+            return error("SDL_RWFromFile: {}", get_error())
+        }
+        let mut c = empty_spec()
+        let mut buf: ^mut u8 = null
+        let mut len: u32 = 0
+        // `1`: SDL closes what it read from, whether it read it or not.
+        let loaded = native::SDL_LoadWAV_RW(rw, 1, &mut c, &mut buf, &mut len)
+        return wav_from(loaded, c, buf, len)
+    }
+
+    /// Load the audio data of a WAVE file into memory.
+    ///
+    /// The library's `SDL_LoadWAV_RW`: `SDL_AudioSpec *SDL_LoadWAV_RW(SDL_RWops *src, int freesrc, SDL_AudioSpec *spec, unsigned char **audio_buf, unsigned int *audio_len)`.
+    /// A WAV file already in memory, `#embed`'s say.
+    #[main_thread]
+    pub fn load_from_memory(data: &[]u8) !-> Wav {
+        // SDL reads the bytes only while it loads, and frees the RWops itself.
+        let rw = unsafe {
+            native::SDL_RWFromConstMem(data.ptr as ^void, data.len as i32)
+        }
+        if rw == null {
+            return error("SDL_RWFromConstMem: {}", get_error())
+        }
+        let mut c = empty_spec()
+        let mut buf: ^mut u8 = null
+        let mut len: u32 = 0
+        // `1`: SDL closes what it read from, whether it read it or not.
+        let loaded = native::SDL_LoadWAV_RW(rw, 1, &mut c, &mut buf, &mut len)
+        return wav_from(loaded, c, buf, len)
+    }
+
+    /// Their format.
+    pub fn spec(&self) -> AudioSpec {
+        return m_spec
+    }
+
+    /// The samples, for `AudioDevice::queue`.
+    pub fn data(&self) -> &[]u8 in self {
+        return unsafe {
+            (m as ^u8)[0..m_len as usize]
+        }
+    }
+}
+
+impl Drop for Wav {
+    /// Free data previously allocated with SDL_LoadWAV() or SDL_LoadWAV_RW().
+    ///
+    /// The library's `SDL_FreeWAV`: `void SDL_FreeWAV(unsigned char *audio_buf)`.
+    fn drop(&mut self) {
+        native::SDL_FreeWAV(m)
+    }
+}
+
+/// The samples SDL loaded, `SDL_LoadWAV_RW`'s, which are the caller's to free.
+#[main_thread]
+fn wav_from(
+    loaded: ^mut native::SDL_AudioSpec,
+    c: native::SDL_AudioSpec,
+    buf: ^mut u8,
+    len: u32
+) !-> Wav {
+    if loaded == null {
+        return error("SDL_LoadWAV_RW: {}", get_error())
+    }
+    // SDL allocated the samples, for the caller to free with `SDL_FreeWAV`.
+    return unsafe {
+        Wav{ m: buf, m_len: len, m_spec: audio_spec_from_c(c) }
+    }
+}
+
+/// Samples converted from one format, channel count and rate to another, as they are put in
+/// and taken out in pieces of any size. Freed when it goes out of scope
+/// (`SDL_FreeAudioStream`).
+pub struct AudioStream {
+    pub(module) m: own ^mut native::SDL_AudioStream
+
+    /// Create a new audio stream.
+    ///
+    /// The library's `SDL_NewAudioStream`: `_SDL_AudioStream *SDL_NewAudioStream(unsigned short src_format, unsigned char src_channels, int src_rate, unsigned short dst_format, unsigned char dst_channels, int dst_rate)`.
+    #[main_thread]
+    pub fn create(from: AudioSpec, to: AudioSpec) !-> AudioStream {
+        let p = native::SDL_NewAudioStream(from.format as u16, from.channels, from.freq, to.format as u16, to.channels, to.freq)
+        if p == null {
+            return error("SDL_NewAudioStream: {}", get_error())
+        }
+        // A stream SDL made is the caller's to free.
+        return unsafe {
+            AudioStream{ m: p }
+        }
+    }
+
+    /// Add data to be converted/resampled to the stream.
+    ///
+    /// The library's `SDL_AudioStreamPut`: `int SDL_AudioStreamPut(_SDL_AudioStream *stream, const void *buf, int len)`.
+    /// Copied.
+    #[main_thread]
+    pub fn put(&mut self, data: &[]u8) !-> void {
+        let p = unsafe {
+            data.ptr as ^void
+        }
+        if native::SDL_AudioStreamPut(m, p, data.len as i32) != 0 {
+            return error("SDL_AudioStreamPut: {}", get_error())
+        }
+    }
+
+    /// Get converted/resampled data from the stream
+    ///
+    /// The library's `SDL_AudioStreamGet`: `int SDL_AudioStreamGet(_SDL_AudioStream *stream, void *buf, int len)`.
+    /// As many converted bytes as fit in `data`, and are ready; how many it wrote.
+    #[main_thread]
+    pub fn get(&mut self, data: &mut []u8) !-> usize {
+        let p = unsafe {
+            data.ptr as ^mut void
+        }
+        let n = native::SDL_AudioStreamGet(m, p, data.len as i32)
+        if n < 0 {
+            return error("SDL_AudioStreamGet: {}", get_error())
+        }
+        return n as usize
+    }
+
+    /// Get the number of converted/resampled bytes available.
+    ///
+    /// The library's `SDL_AudioStreamAvailable`: `int SDL_AudioStreamAvailable(_SDL_AudioStream *stream)`.
+    /// Converted bytes ready to `get`.
+    #[main_thread]
+    pub fn available(&self) -> usize {
+        return native::SDL_AudioStreamAvailable(m) as usize
+    }
+
+    /// Tell the stream that you're done sending data, and anything being buffered
+    ///
+    /// The library's `SDL_AudioStreamFlush`: `int SDL_AudioStreamFlush(_SDL_AudioStream *stream)`.
+    /// What it holds back, waiting for more, converted: at the end of the input.
+    #[main_thread]
+    pub fn flush(&mut self) !-> void {
+        if native::SDL_AudioStreamFlush(m) != 0 {
+            return error("SDL_AudioStreamFlush: {}", get_error())
+        }
+    }
+
+    /// Clear any pending data in the stream without converting it
+    ///
+    /// The library's `SDL_AudioStreamClear`: `void SDL_AudioStreamClear(_SDL_AudioStream *stream)`.
+    #[main_thread]
+    pub fn clear(&mut self) {
+        native::SDL_AudioStreamClear(m)
+    }
+}
+
+impl Drop for AudioStream {
+    /// Free an audio stream
+    ///
+    /// The library's `SDL_FreeAudioStream`: `void SDL_FreeAudioStream(_SDL_AudioStream *stream)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        native::SDL_FreeAudioStream(m)
+    }
+}
+
+/// Mix audio data in a specified format.
+///
+/// The library's `SDL_MixAudioFormat`: `void SDL_MixAudioFormat(unsigned char *dst, const unsigned char *src, unsigned short format, unsigned int len, int volume)`.
+/// `src` added to `dst`, both of `format`, at `volume` from 0 to `MIX_MAXVOLUME`, clipped. As
+/// many bytes as the shorter has.
+pub fn mix_audio(dst: &mut []u8, src: &[]u8, format: AudioFormat, volume: i32) {
+    let len = dst.len.min(src.len)
+    let d = unsafe {
+        dst.ptr
+    }
+    let s = unsafe {
+        src.ptr
+    }
+    native::SDL_MixAudioFormat(d, s, format as u16, len as u32, volume)
+}
