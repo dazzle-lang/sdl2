@@ -1,0 +1,5 @@
+# The sources as Dazzle writes them, on every system: Git for Windows checks text out with
+# CRLF unless told, and `dz fmt --check` before 2026-12-16 called every such file unformatted.
+*.dz   text eol=lf linguist-language=Rust
+*.toml text eol=lf
+*.lock text eol=lf
