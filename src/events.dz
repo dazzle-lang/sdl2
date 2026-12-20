@@ -375,6 +375,39 @@ pub union Event {
     OtherEvent
 }
 
+/// An event as SDL wrote it, for a library over SDL's C that reads SDL's own, as Dear
+/// ImGui's SDL2 backend does: `event()` is it as the binding spells it, and `native()` is
+/// SDL's `SDL_Event`.
+pub struct RawEvent {
+    pub(module) m: native::SDL_Event
+
+    /// The event, as `poll_event` gives it.
+    #[main_thread]
+    pub fn event(&self) -> Event {
+        return event_from_c(&m)
+    }
+
+    /// SDL's `const SDL_Event*`, good while this `RawEvent` is.
+    pub fn native(&self) -> ^void in self {
+        let p: ^native::SDL_Event = &m
+        return unsafe {
+            p as ^void
+        }
+    }
+}
+
+/// `poll_event`, keeping SDL's own event: for a library that reads it, a `RawEvent`.
+///
+/// The library's `SDL_PollEvent`: `int SDL_PollEvent(SDL_Event *event)`.
+#[main_thread]
+pub fn poll_raw_event() -> RawEvent? {
+    let mut e: native::SDL_Event
+    if native::SDL_PollEvent(&mut e) == 0 {
+        return none
+    }
+    return RawEvent{ m: e }
+}
+
 /// Poll for currently pending events.
 ///
 /// The library's `SDL_PollEvent`: `int SDL_PollEvent(SDL_Event *event)`.

@@ -98,6 +98,11 @@ reviewed since, against SDL 2.32's source, and is safe to call. Nothing is left 
   `device.queue(samples)` from the program's own thread. SDL's callback, which runs on a
   thread of SDL's, is not bound. `Wav::load` loads a WAV file and `AudioStream` converts
   samples.
+- **A library over SDL's own C reaches SDL's own pointers**, as Dear ImGui's SDL2 backend
+  does: `window.native()` and `gl.native()`, each good while its handle is,
+  `window.share()` to keep a window open as long as the library keeps its pointer, and
+  `sdl::poll_raw_event()`, whose `RawEvent` is SDL's `SDL_Event` beside `event()`, the
+  binding's.
 - **A count is a `usize`, and an index SDL may not have is an optional**:
   `controller.player_index()` is `i32?`, `sdl::get_num_audio_devices(false)` is `none` where
   the system cannot list them.

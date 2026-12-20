@@ -94,6 +94,20 @@ pub struct Window {
         return Window{ m: p, m_handle: Rc<WindowHandle>(handle) }
     }
 
+    /// Another `Window` of the same window, which stays open until every one of it, and its
+    /// renderer and GL context, is dropped: for what keeps SDL's pointer to it, as Dear
+    /// ImGui's SDL2 backend does.
+    pub fn share(&self) -> Window {
+        return Window{ m: m, m_handle: m_handle.clone() }
+    }
+
+    /// SDL's own `SDL_Window*`, for a library over SDL's C that takes one, as Dear ImGui's
+    /// SDL2 backend does. It is good while this `Window` is: what keeps it longer keeps a
+    /// `share` of the window with it.
+    pub fn native(&self) -> ^mut void in self {
+        return unsafe { m as ^mut void }
+    }
+
     /// Get the numeric ID of a window.
     ///
     /// The library's `SDL_GetWindowID`: `unsigned int SDL_GetWindowID(SDL_Window *window)`.
@@ -829,6 +843,12 @@ pub struct GlContext {
     pub(module) m:        own ^mut void
     pub(module) m_window: Rc<WindowHandle>
     pub(module) m_made:   u64
+
+    /// SDL's own `SDL_GLContext`, for a library over SDL's C that takes one. It is good while
+    /// this `GlContext` is.
+    pub fn native(&self) -> ^mut void in self {
+        return unsafe { m as ^mut void }
+    }
 
     /// Set up an OpenGL context for rendering into an OpenGL window.
     ///
