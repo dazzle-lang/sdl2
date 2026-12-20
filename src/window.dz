@@ -105,7 +105,9 @@ pub struct Window {
     /// SDL2 backend does. It is good while this `Window` is: what keeps it longer keeps a
     /// `share` of the window with it.
     pub fn native(&self) -> ^mut void in self {
-        return unsafe { m as ^mut void }
+        return unsafe {
+            m as ^mut void
+        }
     }
 
     /// Get the numeric ID of a window.
@@ -847,7 +849,9 @@ pub struct GlContext {
     /// SDL's own `SDL_GLContext`, for a library over SDL's C that takes one. It is good while
     /// this `GlContext` is.
     pub fn native(&self) -> ^mut void in self {
-        return unsafe { m as ^mut void }
+        return unsafe {
+            m as ^mut void
+        }
     }
 
     /// Set up an OpenGL context for rendering into an OpenGL window.
