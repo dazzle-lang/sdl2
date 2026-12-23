@@ -86,9 +86,10 @@ ENUMS = [
     ("JoystickType", "i32", False, ("enum", "SDL_JoystickType"), "SDL_JOYSTICK_TYPE_",
      "What kind of device a joystick is.", {}),
     ("PowerLevel", "i32", False, ("enum", "SDL_JoystickPowerLevel"), "SDL_JOYSTICK_POWER_",
-     "How charged a joystick's battery is.", {}),
+     "How charged a joystick's battery is.", {"skip": ["SDL_JOYSTICK_POWER_MAX"]}),
     ("ControllerType", "i32", False, ("enum", "SDL_GameControllerType"),
-     "SDL_CONTROLLER_TYPE_", "Which controller a game controller is.", {}),
+     "SDL_CONTROLLER_TYPE_", "Which controller a game controller is.",
+     {"skip": ["SDL_CONTROLLER_TYPE_MAX"]}),
     ("ControllerButton", "i32", False, ("enum", "SDL_GameControllerButton"),
      "SDL_CONTROLLER_BUTTON_", "A game controller's button, by where it is on an Xbox "
      "controller: `A` is the bottom face button on every controller.",
@@ -134,9 +135,15 @@ def members(text, where):
         body = re.sub(r"/\*\*<(.*?)\*/", lambda d: "/**< " + " ".join(d.group(1).split()) + " */",
                       m.group(1), flags=re.S)
         out = []
+        depth = 0
         for line in body.splitlines():
+            # A line that starts inside a macro's brackets, `SDL_DEFINE_PIXELFORMAT(…`, goes on
+            # with its arguments and names no member.
+            inside = depth > 0
+            code = re.sub(r"/\*.*?\*/|'.'", "", line)
+            depth += code.count("(") - code.count(")")
             mm = re.match(r"\s*([A-Za-z_]\w*)\s*(=|,|$|/)", line)
-            if mm and not line.strip().startswith(("/*", "*")) and "_" in mm.group(1):
+            if not inside and mm and not line.strip().startswith(("/*", "*")) and "_" in mm.group(1):
                 doc = re.search(r"/\*\*<\s*(.*?)\s*(\*/|$)", line)
                 out.append((mm.group(1), doc.group(1) if doc else ""))
         return out

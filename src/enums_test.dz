@@ -449,12 +449,9 @@ fn pixel_format_is_sdl_s() {
     assert(PixelFormat::INDEX4MSB as i64 == native::SDL_PIXELFORMAT_INDEX4MSB as i64)
     assert(PixelFormat::INDEX8 as i64 == native::SDL_PIXELFORMAT_INDEX8 as i64)
     assert(PixelFormat::RGB332 as i64 == native::SDL_PIXELFORMAT_RGB332 as i64)
-    assert(PixelFormat::SDL_PACKEDLAYOUT_332 as i64 == native::SDL_PACKEDLAYOUT_332 as i64)
     assert(PixelFormat::XRGB4444 as i64 == native::SDL_PIXELFORMAT_XRGB4444 as i64)
-    assert(PixelFormat::SDL_PACKEDLAYOUT_4444 as i64 == native::SDL_PACKEDLAYOUT_4444 as i64)
     assert(PixelFormat::XBGR4444 as i64 == native::SDL_PIXELFORMAT_XBGR4444 as i64)
     assert(PixelFormat::XRGB1555 as i64 == native::SDL_PIXELFORMAT_XRGB1555 as i64)
-    assert(PixelFormat::SDL_PACKEDLAYOUT_1555 as i64 == native::SDL_PACKEDLAYOUT_1555 as i64)
     assert(PixelFormat::XBGR1555 as i64 == native::SDL_PIXELFORMAT_XBGR1555 as i64)
     assert(PixelFormat::ARGB4444 as i64 == native::SDL_PIXELFORMAT_ARGB4444 as i64)
     assert(PixelFormat::RGBA4444 as i64 == native::SDL_PIXELFORMAT_RGBA4444 as i64)
@@ -462,16 +459,13 @@ fn pixel_format_is_sdl_s() {
     assert(PixelFormat::BGRA4444 as i64 == native::SDL_PIXELFORMAT_BGRA4444 as i64)
     assert(PixelFormat::ARGB1555 as i64 == native::SDL_PIXELFORMAT_ARGB1555 as i64)
     assert(PixelFormat::RGBA5551 as i64 == native::SDL_PIXELFORMAT_RGBA5551 as i64)
-    assert(PixelFormat::SDL_PACKEDLAYOUT_5551 as i64 == native::SDL_PACKEDLAYOUT_5551 as i64)
     assert(PixelFormat::ABGR1555 as i64 == native::SDL_PIXELFORMAT_ABGR1555 as i64)
     assert(PixelFormat::BGRA5551 as i64 == native::SDL_PIXELFORMAT_BGRA5551 as i64)
     assert(PixelFormat::RGB565 as i64 == native::SDL_PIXELFORMAT_RGB565 as i64)
-    assert(PixelFormat::SDL_PACKEDLAYOUT_565 as i64 == native::SDL_PACKEDLAYOUT_565 as i64)
     assert(PixelFormat::BGR565 as i64 == native::SDL_PIXELFORMAT_BGR565 as i64)
     assert(PixelFormat::RGB24 as i64 == native::SDL_PIXELFORMAT_RGB24 as i64)
     assert(PixelFormat::BGR24 as i64 == native::SDL_PIXELFORMAT_BGR24 as i64)
     assert(PixelFormat::XRGB8888 as i64 == native::SDL_PIXELFORMAT_XRGB8888 as i64)
-    assert(PixelFormat::SDL_PACKEDLAYOUT_8888 as i64 == native::SDL_PACKEDLAYOUT_8888 as i64)
     assert(PixelFormat::RGBX8888 as i64 == native::SDL_PIXELFORMAT_RGBX8888 as i64)
     assert(PixelFormat::XBGR8888 as i64 == native::SDL_PIXELFORMAT_XBGR8888 as i64)
     assert(PixelFormat::BGRX8888 as i64 == native::SDL_PIXELFORMAT_BGRX8888 as i64)
@@ -480,7 +474,6 @@ fn pixel_format_is_sdl_s() {
     assert(PixelFormat::ABGR8888 as i64 == native::SDL_PIXELFORMAT_ABGR8888 as i64)
     assert(PixelFormat::BGRA8888 as i64 == native::SDL_PIXELFORMAT_BGRA8888 as i64)
     assert(PixelFormat::ARGB2101010 as i64 == native::SDL_PIXELFORMAT_ARGB2101010 as i64)
-    assert(PixelFormat::SDL_PACKEDLAYOUT_2101010 as i64 == native::SDL_PACKEDLAYOUT_2101010 as i64)
     assert(PixelFormat::YV12 as i64 == native::SDL_PIXELFORMAT_YV12 as i64)
     assert(PixelFormat::IYUV as i64 == native::SDL_PIXELFORMAT_IYUV as i64)
     assert(PixelFormat::YUY2 as i64 == native::SDL_PIXELFORMAT_YUY2 as i64)
@@ -561,7 +554,6 @@ fn power_level_is_sdl_s() {
     assert(PowerLevel::MEDIUM as i64 == native::SDL_JOYSTICK_POWER_MEDIUM as i64)
     assert(PowerLevel::FULL as i64 == native::SDL_JOYSTICK_POWER_FULL as i64)
     assert(PowerLevel::WIRED as i64 == native::SDL_JOYSTICK_POWER_WIRED as i64)
-    assert(PowerLevel::MAX as i64 == native::SDL_JOYSTICK_POWER_MAX as i64)
 }
 
 #[test]
@@ -580,7 +572,6 @@ fn controller_type_is_sdl_s() {
     assert(ControllerType::NINTENDO_SWITCH_JOYCON_LEFT as i64 == native::SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_LEFT as i64)
     assert(ControllerType::NINTENDO_SWITCH_JOYCON_RIGHT as i64 == native::SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT as i64)
     assert(ControllerType::NINTENDO_SWITCH_JOYCON_PAIR as i64 == native::SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR as i64)
-    assert(ControllerType::MAX as i64 == native::SDL_CONTROLLER_TYPE_MAX as i64)
 }
 
 #[test]

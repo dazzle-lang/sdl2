@@ -1538,12 +1538,9 @@ pub enum PixelFormat : u32 {
     INDEX4MSB = 304088064
     INDEX8 = 318769153
     RGB332 = 336660481
-    SDL_PACKEDLAYOUT_332 = 1
     XRGB4444 = 353504258
-    SDL_PACKEDLAYOUT_4444 = 2
     XBGR4444 = 357698562
     XRGB1555 = 353570562
-    SDL_PACKEDLAYOUT_1555 = 3
     XBGR1555 = 357764866
     ARGB4444 = 355602434
     RGBA4444 = 356651010
@@ -1551,16 +1548,13 @@ pub enum PixelFormat : u32 {
     BGRA4444 = 360845314
     ARGB1555 = 355667970
     RGBA5551 = 356782082
-    SDL_PACKEDLAYOUT_5551 = 4
     ABGR1555 = 359862274
     BGRA5551 = 360976386
     RGB565 = 353701890
-    SDL_PACKEDLAYOUT_565 = 5
     BGR565 = 357896194
     RGB24 = 386930691
     BGR24 = 390076419
     XRGB8888 = 370546692
-    SDL_PACKEDLAYOUT_8888 = 6
     RGBX8888 = 371595268
     XBGR8888 = 374740996
     BGRX8888 = 375789572
@@ -1569,7 +1563,6 @@ pub enum PixelFormat : u32 {
     ABGR8888 = 376840196
     BGRA8888 = 377888772
     ARGB2101010 = 372711428
-    SDL_PACKEDLAYOUT_2101010 = 7
     /// Planar mode: Y + V + U (3 planes)
     YV12 = 842094169
     /// Planar mode: Y + U + V (3 planes)
@@ -1717,7 +1710,6 @@ pub enum PowerLevel : i32 {
     MEDIUM = 2
     FULL = 3
     WIRED = 4
-    MAX = 5
 }
 
 /// Which controller a game controller is.
@@ -1736,7 +1728,6 @@ pub enum ControllerType : i32 {
     NINTENDO_SWITCH_JOYCON_LEFT = 11
     NINTENDO_SWITCH_JOYCON_RIGHT = 12
     NINTENDO_SWITCH_JOYCON_PAIR = 13
-    MAX = 14
 }
 
 /// SDL's `SDL_GameControllerType` for a `ControllerType`.
@@ -1783,9 +1774,6 @@ pub(module) fn controller_type_to_c(v: ControllerType) -> native::SDL_GameContro
         }
         case NINTENDO_SWITCH_JOYCON_PAIR {
             return .SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR
-        }
-        case MAX {
-            return .SDL_CONTROLLER_TYPE_MAX
         }
     }
 }
