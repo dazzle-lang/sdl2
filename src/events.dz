@@ -377,12 +377,12 @@ pub union Event {
 
 /// An event as SDL wrote it, for a library over SDL's C that reads SDL's own, as Dear
 /// ImGui's SDL2 backend does: `event()` is it as the binding spells it, and `native()` is
-/// SDL's `SDL_Event`.
+/// SDL's `SDL_Event`. The text SDL allocated for it, a dropped file's path say, is freed when
+/// it is dropped.
 pub struct RawEvent {
     pub(module) m: native::SDL_Event
 
-    /// The event, as `poll_event` gives it.
-    #[main_thread]
+    /// The event, as `poll_event` gives it, its text copied.
     pub fn event(&self) -> Event {
         return event_from_c(&m)
     }
@@ -392,6 +392,23 @@ pub struct RawEvent {
         let p: ^native::SDL_Event = &m
         return unsafe {
             p as ^void
+        }
+    }
+}
+
+impl Drop for RawEvent {
+    #[main_thread]
+    fn drop(&mut self) {
+        // SDL allocated the text of these for the program to free.
+        let t = m.type
+        if t == native::SDL_DROPFILE as u32 || t == native::SDL_DROPTEXT as u32 {
+            free_text(unsafe {
+                m.drop.file
+            })
+        } else if t == native::SDL_TEXTEDITING_EXT as u32 {
+            free_text(unsafe {
+                m.editExt.text
+            })
         }
     }
 }
@@ -419,7 +436,7 @@ pub fn poll_event() -> Event? {
     if native::SDL_PollEvent(&mut e) == 0 {
         return none
     }
-    return event_from_c(&e)
+    return RawEvent{ m: e }.event()
 }
 
 /// Wait indefinitely for the next available event.
@@ -432,7 +449,7 @@ pub fn wait_event() !-> Event {
     if native::SDL_WaitEvent(&mut e) == 0 {
         return error("SDL_WaitEvent: {}", get_error())
     }
-    return event_from_c(&e)
+    return RawEvent{ m: e }.event()
 }
 
 /// Wait until the specified timeout (in milliseconds) for the next available
@@ -445,7 +462,7 @@ pub fn wait_event_timeout(timeout: i32) -> Event? {
     if native::SDL_WaitEventTimeout(&mut e, timeout) == 0 {
         return none
     }
-    return event_from_c(&e)
+    return RawEvent{ m: e }.event()
 }
 
 /// Pump the event loop, gathering events from the input devices.
@@ -483,7 +500,6 @@ fn text_of_array(a: ^i8) -> String {
 }
 
 /// The binding's event for SDL's.
-#[main_thread]
 fn event_from_c(e: &native::SDL_Event) -> Event {
     let t = e.type
     let ts = e.common.timestamp
@@ -561,11 +577,11 @@ fn event_from_c(e: &native::SDL_Event) -> Event {
         }
     }
     if t == native::SDL_TEXTEDITING_EXT as u32 {
-        // SDL allocated the text, for the program to free.
+        // SDL allocated the text, which `RawEvent`'s drop frees.
         let k = unsafe {
             e.editExt
         }
-        let text = take_text(k.text) or String()
+        let text = copy_text(k.text) or String()
         return .TextEditingEvent{ timestamp: ts, window_id: k.windowID, text: text, start: k.start, length: k.length }
     }
     if t == native::SDL_TEXTINPUT as u32 {
@@ -770,8 +786,8 @@ fn event_from_c(e: &native::SDL_Event) -> Event {
         } else if t == native::SDL_DROPCOMPLETE as u32 {
             kind = .COMPLETE
         }
-        // SDL allocated the path or text, for the program to free.
-        return .DropEvent{ timestamp: ts, kind: kind, file: take_text(d.file), window_id: d.windowID }
+        // SDL allocated the path or text, which `RawEvent`'s drop frees.
+        return .DropEvent{ timestamp: ts, kind: kind, file: copy_text(d.file), window_id: d.windowID }
     }
     if t == native::SDL_RENDER_TARGETS_RESET as u32 {
         return .RenderTargetsResetEvent{ timestamp: ts }

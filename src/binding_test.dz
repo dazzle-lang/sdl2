@@ -136,6 +136,33 @@ fn a_raw_event_is_sdl_s_and_the_binding_s() {
 }
 
 #[test]
+fn a_raw_event_s_text_is_copied_each_time_it_is_read() {
+    set_hint("SDL_VIDEODRIVER", "dummy")
+    init(.{ .VIDEO, .EVENTS }) or panic!("{}", get_error())
+    let mut e: native::SDL_Event
+    e.type = native::SDL_DROPTEXT as u32
+    unsafe {
+        e.drop.file = native::SDL_strdup("dropped here")
+    }
+    assert(native::SDL_PushEvent(&mut e) == 1)
+    let mut read = 0
+    loop {
+        let raw = poll_raw_event() or break
+        for _ in 0..2 {
+            switch raw.event() {
+                case DropEvent(&d) {
+                    assert(d.kind == .TEXT && (d.file.clone() or String()).as_str() == "dropped here")
+                    read += 1
+                }
+                default {}
+            }
+        }
+    }
+    assert(read == 2)
+    quit()
+}
+
+#[test]
 fn handles_dropped_after_quit_are_left_to_sdl() {
     set_hint("SDL_VIDEODRIVER", "dummy")
     init(.{ .VIDEO }) or panic!("{}", get_error())

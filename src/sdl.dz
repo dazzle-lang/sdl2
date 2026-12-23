@@ -131,16 +131,27 @@ pub(module) fn text_of(p: ^cstr) -> String {
 /// Text SDL allocated for the caller, copied and freed with `SDL_free`; `none` for null.
 #[main_thread]
 pub(module) fn take_text(p: ^mut i8) -> String? {
+    let s = copy_text(p)
+    free_text(p)
+    return s
+}
+
+/// Text SDL allocated, copied and left as it is; `none` for null.
+pub(module) fn copy_text(p: ^mut i8) -> String? {
     if p == null {
         return none
     }
-    let s = unsafe {
+    return unsafe {
         String(p as ^u8 as &cstr as &str)
     }
+}
+
+/// Frees text SDL allocated; null is nothing to free.
+#[main_thread]
+pub(module) fn free_text(p: ^mut i8) {
     native::SDL_free(unsafe {
         p as ^mut void
     })
-    return s
 }
 
 /// C's `SDL_TRUE` or `SDL_FALSE`.
