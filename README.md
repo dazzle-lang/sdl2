@@ -12,7 +12,7 @@ sdl = { git = "https://github.com/dazzle-lang/sdl2", version = "0.2.1" }
 std = { open = true }
 ```
 
-It needs `dz` built from Dazzle's `master` of 2026-12-20 or later.
+It needs Dazzle 0.5 or later.
 
 ```dz
 fn main() {
