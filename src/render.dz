@@ -593,19 +593,15 @@ pub struct Renderer {
         pixels: &mut []u8,
         pitch: i32
     ) !-> void {
-        let mut h: i32 = 0
         let mut c = native::SDL_Rect{ x: 0, y: 0, w: 0, h: 0 }
         let mut cp: ^native::SDL_Rect = null
         if let v = rect {
             c = rect_to_c(v)
             cp = &c
-            h = v.h
+            check_rows(format, v.w, v.h, pitch, pixels.len)
         } else {
-            let (_, oh) = self.output_size() or return
-            h = oh
-        }
-        if pitch < 0 || h < 0 || pitch as usize * h as usize > pixels.len {
-            panic!("{} rows of {} bytes do not fit in {}", h, pitch, pixels.len)
+            let (w, h) = self.output_size() or return
+            check_rows(format, w, h, pitch, pixels.len)
         }
         let p = unsafe {
             pixels.ptr as ^mut void
@@ -802,17 +798,13 @@ pub struct Texture {
     pub fn update(&self, rect: Rect?, pixels: &[]u8, pitch: i32) !-> void {
         let mut c = native::SDL_Rect{ x: 0, y: 0, w: 0, h: 0 }
         let mut cp: ^native::SDL_Rect = null
-        let mut h: i32 = 0
         if let v = rect {
             c = rect_to_c(v)
             cp = &c
-            h = v.h
+            check_rows(self.format(), v.w, v.h, pitch, pixels.len)
         } else {
-            let (_, th) = self.size()
-            h = th
-        }
-        if pitch < 0 || h < 0 || pitch as usize * h as usize > pixels.len {
-            panic!("{} rows of {} bytes are past the {} given", h, pitch, pixels.len)
+            let (w, h) = self.size()
+            check_rows(self.format(), w, h, pitch, pixels.len)
         }
         let p = unsafe {
             pixels.ptr as ^void
@@ -827,19 +819,23 @@ pub struct Texture {
     /// The library's `SDL_LockTexture`: `int SDL_LockTexture(SDL_Texture *texture, const SDL_Rect *rect, void **pixels, int *pitch)`.
     /// `rect` of a `.STREAMING` texture, or all of it, to write: its pixels until the
     /// `TextureLock` goes out of scope, which sends them to the GPU. What it holds before is
-    /// undefined, so write every pixel.
+    /// undefined, so write every pixel. A panic for a `rect` that is not in the texture, which
+    /// SDL does not check.
     #[main_thread]
     pub fn lock(&mut self, rect: Rect?) !-> TextureLock in self {
         let mut c = native::SDL_Rect{ x: 0, y: 0, w: 0, h: 0 }
         let mut cp: ^native::SDL_Rect = null
-        let mut h: i32 = 0
+        let (tw, th) = self.size()
+        let mut w = tw
+        let mut h = th
         if let v = rect {
+            if v.x < 0 || v.y < 0 || v.w <= 0 || v.h <= 0 || v.w > w - v.x || v.h > h - v.y {
+                panic!("a lock of {} by {} at ({}, {}) in a texture of {} by {}", v.w, v.h, v.x, v.y, w, h)
+            }
             c = rect_to_c(v)
             cp = &c
+            w = v.w
             h = v.h
-        } else {
-            let (_, th) = self.size()
-            h = th
         }
         let mut p: ^mut void = null
         let mut pitch: i32 = 0
@@ -847,9 +843,15 @@ pub struct Texture {
             return error("SDL_LockTexture: {}", get_error())
         }
         // SDL's buffer for the locked rows, `h` of `pitch` bytes, the texture's until the
-        // lock's drop unlocks it: a view of the texture, as the signature says.
+        // lock's drop unlocks it: a view of the texture, as the signature says. Where they do
+        // not start a row of the texture, the last ends with its pixels: a whole `pitch` more
+        // would be past the texture's end.
+        let mut len = pitch as usize * h as usize
+        if c.x > 0 {
+            len = pitch as usize * (h as usize - 1) + row_bytes(self.format(), w)
+        }
         return unsafe {
-            TextureLock{ m_texture: m, pixels: (p as ^mut u8)[0..pitch as usize * h as usize], pitch: pitch }
+            TextureLock{ m_texture: m, m_made: generation(), pixels: (p as ^mut u8)[0..len], pitch: pitch }
         }
     }
 }
@@ -875,6 +877,7 @@ impl Drop for Texture {
 /// to the GPU when it goes out of scope (`SDL_UnlockTexture`).
 pub view struct TextureLock {
     pub(module) m_texture: ^mut native::SDL_Texture
+    pub(module) m_made:    u64
     pub pixels:            &mut []u8
     pub pitch:             i32
 }
@@ -885,6 +888,8 @@ impl Drop for TextureLock {
     /// The library's `SDL_UnlockTexture`: `void SDL_UnlockTexture(SDL_Texture *texture)`.
     #[main_thread]
     fn drop(&mut self) {
-        native::SDL_UnlockTexture(m_texture)
+        if alive(m_made) {
+            native::SDL_UnlockTexture(m_texture)
+        }
     }
 }

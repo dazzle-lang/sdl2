@@ -163,6 +163,33 @@ fn a_raw_event_s_text_is_copied_each_time_it_is_read() {
 }
 
 #[test]
+fn a_row_is_as_long_as_its_pixels() {
+    assert(row_bytes(PIXELFORMAT_RGBA32, 3) == 12 && row_bytes(.RGB24, 3) == 9)
+    assert(row_bytes(.RGB565, 3) == 6 && row_bytes(.INDEX8, 3) == 3 && row_bytes(.INDEX1LSB, 9) == 2)
+    assert(row_bytes(.YUY2, 3) == 8 && row_bytes(.NV12, 3) == 3 && row_bytes(.RGB24, -1) == 0)
+    // The Y plane, then the two of a quarter its size.
+    check_rows(.IYUV, 4, 4, 4, 24)
+}
+
+#[test]
+fn a_lock_of_a_part_ends_in_the_texture() {
+    set_hint("SDL_VIDEODRIVER", "dummy")
+    init(.{ .VIDEO }) or panic!("{}", get_error())
+    {
+        let window = Window::create("test", 0, 0, 8, 8, .{ .HIDDEN }) or panic!("{}", get_error())
+        let r = Renderer::create(&window, .{ .SOFTWARE }) or panic!("{}", get_error())
+        let mut t = r.create_texture(PIXELFORMAT_RGBA32, .STREAMING, 8, 8) or panic!("{}", get_error())
+        {
+            let all = t.lock(none) or panic!("{}", get_error())
+            assert(all.pixels.len == all.pitch as usize * 8)
+        }
+        let part = t.lock(Rect{ x: 6, y: 5, w: 2, h: 3 }) or panic!("{}", get_error())
+        assert(part.pixels.len == part.pitch as usize * 2 + 8)
+    }
+    quit()
+}
+
+#[test]
 fn handles_dropped_after_quit_are_left_to_sdl() {
     set_hint("SDL_VIDEODRIVER", "dummy")
     init(.{ .VIDEO }) or panic!("{}", get_error())

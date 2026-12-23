@@ -34,6 +34,46 @@ impl Eq for Color {
     }
 }
 
+/// The bytes a row of `w` pixels of `format` takes: SDL reads and writes so many at each row,
+/// whatever the pitch says. The target's own format, `.UNKNOWN`, takes four a pixel at most.
+/// A planar format's row is its Y plane's.
+pub(module) fn row_bytes(format: PixelFormat, w: i32) -> usize {
+    let n = w.max(0) as usize
+    switch format {
+        case UNKNOWN, EXTERNAL_OES {
+            return n * 4
+        }
+        case YUY2, UYVY, YVYU {
+            return (n + 1) / 2 * 4
+        }
+        case YV12, IYUV, NV12, NV21 {
+            return n
+        }
+        default {}
+    }
+    // SDL's `SDL_BYTESPERPIXEL` and, for formats of less than a byte, `SDL_BITSPERPIXEL`.
+    let bytes = (format as u32 & 0xff) as usize
+    if bytes > 0 {
+        return n * bytes
+    }
+    return (n * (format as u32 >> 8 & 0xff) as usize + 7) / 8
+}
+
+/// Panics unless `len` bytes hold `h` rows of `w` pixels of `format`, a row each `pitch`
+/// bytes: SDL takes a pointer and trusts it. A planar format's U and V planes follow its Y.
+pub(module) fn check_rows(format: PixelFormat, w: i32, h: i32, pitch: i32, len: usize) {
+    if h < 0 || pitch < 0 || (pitch as usize) < row_bytes(format, w) {
+        panic!("{} rows of {} bytes, for {} pixels each", h, pitch, w)
+    }
+    let mut need = pitch as usize * h as usize
+    if format == .YV12 || format == .IYUV || format == .NV12 || format == .NV21 {
+        need += (pitch as usize + 1) / 2 * ((h as usize + 1) / 2) * 2
+    }
+    if need > len {
+        panic!("{} rows of {} bytes are {} bytes, past the {} given", h, pitch, need, len)
+    }
+}
+
 pub(module) fn color_to_c(v: Color) -> native::SDL_Color {
     return native::SDL_Color{ r: v.r, g: v.g, b: v.b, a: v.a }
 }
@@ -84,12 +124,7 @@ pub struct Surface {
     /// bytes, copied. A panic unless `pixels` holds every row.
     #[main_thread]
     pub fn from_pixels(w: i32, h: i32, format: PixelFormat, pixels: &[]u8, pitch: i32) !-> Surface {
-        if w < 0 || h < 0 || pitch < 0 {
-            panic!("a surface of {} by {} pixels, a row each {} bytes", w, h, pitch)
-        }
-        if pitch as usize * h as usize > pixels.len {
-            panic!("{} rows of {} bytes are {} bytes, past the {} given", h, pitch, pitch as usize * h as usize, pixels.len)
-        }
+        check_rows(format, w, h, pitch, pixels.len)
         let s = Surface::create(w, h, format) or return
         let src = unsafe {
             pixels.ptr as ^void
