@@ -78,8 +78,7 @@ pub fn get_num_render_drivers() -> i32 {
 /// The library's `SDL_GetRenderDriverInfo`: `int SDL_GetRenderDriverInfo(int index, SDL_RendererInfo *info)`.
 #[main_thread]
 pub fn get_render_driver_info(index: i32) !-> RendererInfo {
-    // SDL fills it in. Not a literal: dz writes C that does not compile for an array field
-    // in a C struct literal (T-0744).
+    // SDL fills it in.
     let mut c: native::SDL_RendererInfo
     if native::SDL_GetRenderDriverInfo(index, &mut c) != 0 {
         return error("SDL_GetRenderDriverInfo: {}", get_error())
@@ -130,8 +129,7 @@ pub struct Renderer {
     /// The library's `SDL_GetRendererInfo`: `int SDL_GetRendererInfo(SDL_Renderer *renderer, SDL_RendererInfo *info)`.
     #[main_thread]
     pub fn info(&self) !-> RendererInfo {
-        // SDL fills it in. Not a literal: dz writes C that does not compile for an array field
-        // in a C struct literal (T-0744).
+        // SDL fills it in.
         let mut c: native::SDL_RendererInfo
         if native::SDL_GetRendererInfo(m, &mut c) != 0 {
             return error("SDL_GetRendererInfo: {}", get_error())
