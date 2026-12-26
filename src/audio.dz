@@ -172,7 +172,7 @@ pub struct AudioDevice {
         if id == 0 {
             return error("SDL_OpenAudioDevice: {}", get_error())
         }
-        return AudioDevice{ m_id: id, m_made: generation(), m_spec: audio_spec_from_c(obtained) }
+        return AudioDevice{ m_id: id, m_made: era(.AUDIO), m_spec: audio_spec_from_c(obtained) }
     }
 
     /// What was asked for, the format `queue` takes; `samples` is what the device reads at
@@ -186,6 +186,7 @@ pub struct AudioDevice {
     /// The library's `SDL_GetAudioDeviceStatus`: `SDL_AudioStatus SDL_GetAudioDeviceStatus(unsigned int dev)`.
     #[main_thread]
     pub fn status(&self) -> AudioStatus {
+        must_live(.AUDIO, m_made, "audio device")
         let s = native::SDL_GetAudioDeviceStatus(m_id)
         return AudioStatus::from_value(s as i64) or .STOPPED
     }
@@ -196,6 +197,7 @@ pub struct AudioDevice {
     /// Paused, it plays silence, or records nothing.
     #[main_thread]
     pub fn pause(&self, paused: bool) {
+        must_live(.AUDIO, m_made, "audio device")
         let on = if paused {
             1
         } else {
@@ -210,6 +212,7 @@ pub struct AudioDevice {
     /// Samples to play, in `spec()`'s format, after those queued before; copied.
     #[main_thread]
     pub fn queue(&self, data: &[]u8) !-> void {
+        must_live(.AUDIO, m_made, "audio device")
         let p = unsafe {
             data.ptr as ^void
         }
@@ -224,6 +227,7 @@ pub struct AudioDevice {
     /// Samples recorded, as many as fit in `data`; how many bytes it wrote.
     #[main_thread]
     pub fn dequeue(&self, data: &mut []u8) -> usize {
+        must_live(.AUDIO, m_made, "audio device")
         let p = unsafe {
             data.ptr as ^mut void
         }
@@ -236,6 +240,7 @@ pub struct AudioDevice {
     /// Bytes queued to play, or recorded and not yet dequeued.
     #[main_thread]
     pub fn queued_size(&self) -> usize {
+        must_live(.AUDIO, m_made, "audio device")
         return native::SDL_GetQueuedAudioSize(m_id) as usize
     }
 
@@ -244,6 +249,7 @@ pub struct AudioDevice {
     /// The library's `SDL_ClearQueuedAudio`: `void SDL_ClearQueuedAudio(unsigned int dev)`.
     #[main_thread]
     pub fn clear_queued(&self) {
+        must_live(.AUDIO, m_made, "audio device")
         native::SDL_ClearQueuedAudio(m_id)
     }
 }
@@ -254,7 +260,7 @@ impl Drop for AudioDevice {
     /// The library's `SDL_CloseAudioDevice`: `void SDL_CloseAudioDevice(unsigned int dev)`.
     #[main_thread]
     fn drop(&mut self) {
-        if alive(m_made) {
+        if alive(.AUDIO, m_made) {
             native::SDL_CloseAudioDevice(m_id)
         }
     }

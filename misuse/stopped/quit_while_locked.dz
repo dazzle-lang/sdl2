@@ -1,0 +1,20 @@
+// panic: sdl: `quit` while a texture is locked
+// The lock's pixels are SDL's to free.
+#[main_thread]
+fn run() !-> void {
+    sdl::set_hint("SDL_VIDEODRIVER", "dummy")
+    sdl::set_hint("SDL_AUDIODRIVER", "dummy")
+    sdl::init(.{ .VIDEO }) or return
+    let w = sdl::Window::create("a", 0, 0, 64, 48, .{ .HIDDEN }) or return
+    let r = sdl::Renderer::create(&w, .{ .SOFTWARE }) or return
+    let mut t = r.create_texture(.ABGR8888, .STREAMING, 8, 8) or return
+    let l = t.lock(none) or return
+    sdl::quit()
+    l.pixels[0] = 1
+}
+
+fn main() {
+    run() or { e ->
+        println!("error: {}", e.message)
+    }
+}

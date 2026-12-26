@@ -26,12 +26,14 @@ defines = ["SDL_MAIN_HANDLED"]
 # available as a builtin" (libsdl-org/SDL#13952), with no release of its own yet. At
 # 2.32.10 a C++ source that includes SDL.h, as ImGui's SDL 2 backend does, did not compile
 # under a recent Clang on Windows, "definition of builtin function '_m_prefetch'".
-# `cmake = "."` is the fetched repository's root.
+# `cmake = "."` is the fetched repository's root. `SDL_LIBSAMPLERATE` is off because SDL
+# unloads that library when sound stops, and an `AudioStream` made with it would go on calling
+# it; SDL converts rates itself, as it does where the library is not installed.
 [cpp.libs.sdl2]
 git     = "https://github.com/libsdl-org/SDL"
 rev     = "dcc72b43ba83cd19ac36131eefc125b256676b6d"
 cmake   = "."
-options = { SDL_SHARED = false, SDL_STATIC = true, SDL_TEST = false, SDL2_DISABLE_SDL2MAIN = true, SDL2_DISABLE_INSTALL = false, SDL_CMAKE_DEBUG_POSTFIX = "" }
+options = { SDL_SHARED = false, SDL_STATIC = true, SDL_LIBSAMPLERATE = false, SDL_TEST = false, SDL2_DISABLE_SDL2MAIN = true, SDL2_DISABLE_INSTALL = false, SDL_CMAKE_DEBUG_POSTFIX = "" }
 import      = ["SDL.h"]
 # Vouches for SDL: a call that takes a pointer reads or writes through it during the call
 # and keeps nothing, except these, which keep what they are given: the cursor

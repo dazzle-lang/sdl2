@@ -1,0 +1,22 @@
+// ends well
+// Stopping sound leaves windows as they are, and so does the first of two stops of video.
+#[main_thread]
+fn run() !-> void {
+    sdl::set_hint("SDL_VIDEODRIVER", "dummy")
+    sdl::set_hint("SDL_AUDIODRIVER", "dummy")
+    sdl::init(.{ .VIDEO, .AUDIO }) or return
+    sdl::init_sub_system(.{ .VIDEO }) or return
+    let w = sdl::Window::create("a", 0, 0, 64, 48, .{ .HIDDEN }) or return
+    sdl::quit_sub_system(.{ .AUDIO })
+    sdl::quit_sub_system(.{ .VIDEO })
+    if w.title().as_str() != "a" {
+        panic!("another window")
+    }
+    sdl::quit()
+}
+
+fn main() {
+    run() or { e ->
+        println!("error: {}", e.message)
+    }
+}

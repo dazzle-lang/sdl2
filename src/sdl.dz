@@ -1,5 +1,11 @@
 // SDL itself: starting and stopping it, its errors, hints and version, time, the clipboard,
 // power, the folders a program keeps its files in, URLs, message boxes and the CPU.
+//
+// SDL is stopped as a whole by `quit`, or a subsystem at a time by `quit_sub_system`, and
+// each destroys what it owns: windows, textures, controllers. The binding counts these stops
+// (`era`), and every handle remembers the count it was made at. A method called on a handle
+// SDL has destroyed stops the program with a message that says so, before SDL sees the
+// pointer, and a `drop` leaves it alone.
 
 // Not bound: `SDL_Error`, `SDL_SetError`, `SDL_GetErrorMsg`: a program's own errors are
 // Dazzle's `Error`, and SDL's are read with `get_error`.
@@ -16,22 +22,40 @@
 
 // --- Starting and stopping
 
-/// How many times `quit` or `quit_sub_system` has run. SDL destroys every window, renderer,
-/// texture, device and controller it still has when it quits, so a handle made before then
-/// is not destroyed again by its own `drop`: each records this when it is made, and a drop
-/// that finds it changed leaves the handle alone.
-static GENERATION: u64 = 0
-
-/// The `GENERATION` a handle made now is of.
-#[main_thread]
-pub(module) fn generation() -> u64 {
-    return GENERATION
+/// What is stopped together, and so shares an `era`.
+pub(module) enum Part {
+    VIDEO
+    AUDIO
+    JOYSTICK
+    CONTROLLER
 }
 
-/// Whether a handle made in `made` is still SDL's to destroy.
+/// How many times each `Part` has been stopped.
+static ERAS: [4]u64 = [0, 0, 0, 0]
+
+/// How many times the program itself has `.JOYSTICK` started, beside the start controllers
+/// make for themselves.
+static JOYSTICK_STARTS: i64 = 0
+
+/// The `era` a handle of `part` made now is of.
 #[main_thread]
-pub(module) fn alive(made: u64) -> bool {
-    return made == GENERATION
+pub(module) fn era(part: Part) -> u64 {
+    return ERAS[part as usize]
+}
+
+/// Whether a handle of `part` made in `made` is still SDL's to destroy.
+#[main_thread]
+pub(module) fn alive(part: Part, made: u64) -> bool {
+    return made == ERAS[part as usize]
+}
+
+/// Stops the program if a handle made in `made` went with its `part`: SDL has freed what
+/// its pointer points to.
+#[main_thread]
+pub(module) fn must_live(part: Part, made: u64, what: &str) {
+    if made != ERAS[part as usize] {
+        panic!("sdl: this {} was destroyed when SDL was shut down (`quit` or `quit_sub_system`)", what)
+    }
 }
 
 /// Initialize the SDL library.
@@ -46,29 +70,65 @@ pub fn init(flags: InitFlags) !-> void {
     if native::SDL_Init(flags as u32) != 0 {
         return error("SDL_Init: {}", get_error())
     }
+    if flags.has(.JOYSTICK) {
+        JOYSTICK_STARTS += 1
+    }
 }
 
 /// Compatibility function to initialize the SDL library.
 ///
 /// The library's `SDL_InitSubSystem`: `int SDL_InitSubSystem(unsigned int flags)`.
-/// SDL's error if one of them cannot start.
+/// SDL counts: a subsystem started twice stops at the second `quit_sub_system`. SDL's error
+/// if one of them cannot start.
 #[main_thread]
 pub fn init_sub_system(flags: InitFlags) !-> void {
     if native::SDL_InitSubSystem(flags as u32) != 0 {
         return error("SDL_InitSubSystem: {}", get_error())
+    }
+    if flags.has(.JOYSTICK) {
+        JOYSTICK_STARTS += 1
     }
 }
 
 /// Shut down specific SDL subsystems.
 ///
 /// The library's `SDL_QuitSubSystem`: `void SDL_QuitSubSystem(unsigned int flags)`.
-/// What it shuts SDL destroys: the windows of `.VIDEO`, the devices of `.AUDIO`, the
-/// controllers of `.GAMECONTROLLER`. Handles of this binding made before are not
-/// destroyed again when they are dropped.
+/// What it stops SDL destroys: the windows and renderers of `.VIDEO`, the devices of
+/// `.AUDIO`, the open joysticks of `.JOYSTICK` and controllers of `.GAMECONTROLLER`. A handle
+/// made before then is of no more use: it may be dropped, and any other use of it stops the
+/// program. So does stopping `.VIDEO` while a texture is locked. `.GAMECONTROLLER` starts
+/// `.JOYSTICK` for itself and stops it itself: a program that did not start `.JOYSTICK` does
+/// nothing by stopping it.
 #[main_thread]
 pub fn quit_sub_system(flags: InitFlags) {
-    native::SDL_QuitSubSystem(flags as u32)
-    GENERATION += 1
+    if flags.has(.VIDEO) {
+        none_locked("quit_sub_system")
+    }
+    let mut stop = flags as u32
+    if flags.has(.JOYSTICK) {
+        if JOYSTICK_STARTS > 0 {
+            JOYSTICK_STARTS -= 1
+        } else {
+            // The start is the controllers', and SDL would free the joysticks under them.
+            stop = stop & ~(native::SDL_INIT_JOYSTICK as u32)
+        }
+    }
+    let before = was_init(.{})
+    native::SDL_QuitSubSystem(stop)
+    let after = was_init(.{})
+    // SDL counts how often each was started, so what stopped is what it says is gone.
+    if before.has(.VIDEO) && !after.has(.VIDEO) {
+        ERAS[Part::VIDEO as usize] += 1
+    }
+    if before.has(.AUDIO) && !after.has(.AUDIO) {
+        ERAS[Part::AUDIO as usize] += 1
+    }
+    if before.has(.JOYSTICK) && !after.has(.JOYSTICK) {
+        ERAS[Part::JOYSTICK as usize] += 1
+    }
+    if before.has(.GAMECONTROLLER) && !after.has(.GAMECONTROLLER) {
+        ERAS[Part::CONTROLLER as usize] += 1
+    }
 }
 
 /// Get a mask of the specified subsystems which are currently initialized.
@@ -83,12 +143,16 @@ pub fn was_init(flags: InitFlags) -> InitFlags {
 /// Clean up all initialized subsystems.
 ///
 /// The library's `SDL_Quit`: `void SDL_Quit(void)`.
-/// It destroys every window, renderer, texture, device and controller SDL still has: a
-/// handle of this binding made before is not destroyed again when it is dropped.
+/// It stops every subsystem however often each was started, and destroys what they own, as
+/// `quit_sub_system` says.
 #[main_thread]
 pub fn quit() {
+    none_locked("quit")
     native::SDL_Quit()
-    GENERATION += 1
+    JOYSTICK_STARTS = 0
+    for i in 0..ERAS.len {
+        ERAS[i] += 1
+    }
 }
 
 // --- Errors
@@ -450,7 +514,7 @@ pub fn show_simple_message_box(
 ) !-> void {
     let mut w: ^mut native::SDL_Window = null
     if let &win = window {
-        w = win.m
+        w = win.live()
     }
     if native::SDL_ShowSimpleMessageBox(kind as u32, title, message, w) != 0 {
         return error("SDL_ShowSimpleMessageBox: {}", get_error())
@@ -473,7 +537,7 @@ pub fn show_message_box(
 ) !-> usize? {
     let mut w: ^mut native::SDL_Window = null
     if let &win = window {
-        w = win.m
+        w = win.live()
     }
     let mut cs = List<native::SDL_MessageBoxButtonData>()
     for i in 0..buttons.len {

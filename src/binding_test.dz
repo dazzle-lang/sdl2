@@ -201,6 +201,47 @@ fn handles_dropped_after_quit_are_left_to_sdl() {
 }
 
 #[test]
+fn stopping_a_subsystem_ends_what_is_its_own() {
+    set_hint("SDL_VIDEODRIVER", "dummy")
+    set_hint("SDL_AUDIODRIVER", "dummy")
+    init(.{ .VIDEO, .AUDIO }) or panic!("{}", get_error())
+    init_sub_system(.{ .VIDEO }) or panic!("{}", get_error())
+    let window = Window::create("test", 0, 0, 8, 8, .{ .HIDDEN }) or panic!("{}", get_error())
+    let sound = AudioDevice::open(none, false, AudioSpec{ freq: 44100, format: .S16LSB, channels: 2 }) or panic!("{}", get_error())
+    // Sound is stopped, and video only once of twice.
+    quit_sub_system(.{ .AUDIO, .VIDEO })
+    assert(!alive(.AUDIO, sound.m_made) && alive(.VIDEO, window.m_made))
+    assert(window.title().as_str() == "test")
+    quit_sub_system(.{ .VIDEO })
+    assert(!alive(.VIDEO, window.m_made))
+    quit()
+}
+
+/// SDL frees the joysticks under its controllers when the program stops `.JOYSTICK`, which
+/// `.GAMECONTROLLER` started for itself, and its own `SDL_Quit` then reads one of them.
+#[test]
+fn controllers_keep_their_joysticks() {
+    set_hint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1")
+    init(.{ .GAMECONTROLLER }) or panic!("{}", get_error())
+    // A joystick of the program's own is not bound, so SDL's own call makes one.
+    let index = native::SDL_JoystickAttachVirtual(native::SDL_JoystickType::SDL_JOYSTICK_TYPE_GAMECONTROLLER, 6, 15, 1)
+    assert(index >= 0)
+    let pad = Controller::open(index) or panic!("{}", get_error())
+    quit_sub_system(.{ .JOYSTICK })
+    assert(was_init(.{ .JOYSTICK }).has(.JOYSTICK) && alive(.JOYSTICK, 0))
+    assert(pad.attached() && !pad.button(.A))
+
+    // Started by the program too, it stops when the last of the two does.
+    init_sub_system(.{ .JOYSTICK }) or panic!("{}", get_error())
+    let stick = Joystick::open(index) or panic!("{}", get_error())
+    quit_sub_system(.{ .JOYSTICK })
+    assert(alive(.JOYSTICK, stick.m_made) && stick.num_axes() == 6)
+    quit_sub_system(.{ .GAMECONTROLLER })
+    assert(!alive(.CONTROLLER, pad.m_made) && !alive(.JOYSTICK, stick.m_made))
+    quit()
+}
+
+#[test]
 fn an_audio_stream_converts_format_and_channels() {
     let from = AudioSpec{ freq: 22050, format: .S16LSB, channels: 1 }
     let to = AudioSpec{ freq: 22050, format: .F32LSB, channels: 2 }

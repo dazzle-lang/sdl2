@@ -194,7 +194,17 @@ pub struct Controller {
         }
         // An opened controller is the caller's to close.
         return unsafe {
-            Controller{ m: p, m_made: generation() }
+            Controller{ m: p, m_made: era(.CONTROLLER) }
+        }
+    }
+
+    /// SDL's controller, which it still has: every call to SDL about one goes through here.
+    #[main_thread]
+    pub(module) fn live(&self) -> ^mut native::SDL_GameController in self {
+        must_live(.CONTROLLER, m_made, "controller")
+        // Open until this handle is dropped.
+        return unsafe {
+            m as ^mut native::SDL_GameController
         }
     }
 
@@ -203,7 +213,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerName`: `const char *SDL_GameControllerName(_SDL_GameController *gamecontroller)`.
     #[main_thread]
     pub fn name(&self) -> String? {
-        return text_or_none(native::SDL_GameControllerName(m))
+        return text_or_none(native::SDL_GameControllerName(self.live()))
     }
 
     /// Get the implementation-dependent path for an opened game controller.
@@ -211,7 +221,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerPath`: `const char *SDL_GameControllerPath(_SDL_GameController *gamecontroller)`.
     #[main_thread]
     pub fn path(&self) -> String? {
-        return text_or_none(native::SDL_GameControllerPath(m))
+        return text_or_none(native::SDL_GameControllerPath(self.live()))
     }
 
     /// Get the type of this currently opened controller
@@ -219,7 +229,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerGetType`: `SDL_GameControllerType SDL_GameControllerGetType(_SDL_GameController *gamecontroller)`.
     #[main_thread]
     pub fn controller_type(&self) -> ControllerType {
-        let t = native::SDL_GameControllerGetType(m)
+        let t = native::SDL_GameControllerGetType(self.live())
         return ControllerType::from_value(t as i64) or .UNKNOWN
     }
 
@@ -228,13 +238,13 @@ pub struct Controller {
     /// The library's `SDL_GameControllerMapping`: `char *SDL_GameControllerMapping(_SDL_GameController *gamecontroller)`.
     #[main_thread]
     pub fn mapping(&self) -> String? {
-        return take_text(native::SDL_GameControllerMapping(m))
+        return take_text(native::SDL_GameControllerMapping(self.live()))
     }
 
     /// The id its events name, `which`: SDL's `SDL_JoystickInstanceID` of its joystick.
     #[main_thread]
     pub fn instance_id(&self) -> i32 {
-        return native::SDL_JoystickInstanceID(native::SDL_GameControllerGetJoystick(m))
+        return native::SDL_JoystickInstanceID(native::SDL_GameControllerGetJoystick(self.live()))
     }
 
     /// Get the player index of an opened game controller.
@@ -243,7 +253,7 @@ pub struct Controller {
     /// `none` where it has none.
     #[main_thread]
     pub fn player_index(&self) -> i32? {
-        let i = native::SDL_GameControllerGetPlayerIndex(m)
+        let i = native::SDL_GameControllerGetPlayerIndex(self.live())
         if i < 0 {
             return none
         }
@@ -256,7 +266,7 @@ pub struct Controller {
     /// `none` takes its index away, and the light on it that shows one.
     #[main_thread]
     pub fn set_player_index(&self, index: i32?) {
-        native::SDL_GameControllerSetPlayerIndex(m, index or -1)
+        native::SDL_GameControllerSetPlayerIndex(self.live(), index or -1)
     }
 
     /// Get the USB vendor ID of an opened controller, if available.
@@ -265,7 +275,7 @@ pub struct Controller {
     /// The USB vendor id, or 0.
     #[main_thread]
     pub fn vendor(&self) -> u16 {
-        return native::SDL_GameControllerGetVendor(m)
+        return native::SDL_GameControllerGetVendor(self.live())
     }
 
     /// Get the USB product ID of an opened controller, if available.
@@ -273,7 +283,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerGetProduct`: `unsigned short SDL_GameControllerGetProduct(_SDL_GameController *gamecontroller)`.
     #[main_thread]
     pub fn product(&self) -> u16 {
-        return native::SDL_GameControllerGetProduct(m)
+        return native::SDL_GameControllerGetProduct(self.live())
     }
 
     /// Get the product version of an opened controller, if available.
@@ -281,7 +291,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerGetProductVersion`: `unsigned short SDL_GameControllerGetProductVersion(_SDL_GameController *gamecontroller)`.
     #[main_thread]
     pub fn product_version(&self) -> u16 {
-        return native::SDL_GameControllerGetProductVersion(m)
+        return native::SDL_GameControllerGetProductVersion(self.live())
     }
 
     /// Get the firmware version of an opened controller, if available.
@@ -289,7 +299,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerGetFirmwareVersion`: `unsigned short SDL_GameControllerGetFirmwareVersion(_SDL_GameController *gamecontroller)`.
     #[main_thread]
     pub fn firmware_version(&self) -> u16 {
-        return native::SDL_GameControllerGetFirmwareVersion(m)
+        return native::SDL_GameControllerGetFirmwareVersion(self.live())
     }
 
     /// Get the serial number of an opened controller, if available.
@@ -297,7 +307,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerGetSerial`: `const char *SDL_GameControllerGetSerial(_SDL_GameController *gamecontroller)`.
     #[main_thread]
     pub fn serial(&self) -> String? {
-        return text_or_none(native::SDL_GameControllerGetSerial(m))
+        return text_or_none(native::SDL_GameControllerGetSerial(self.live()))
     }
 
     /// Check if a controller has been opened and is currently connected.
@@ -306,7 +316,7 @@ pub struct Controller {
     /// `false` once it is unplugged: drop it.
     #[main_thread]
     pub fn attached(&self) -> bool {
-        return native::SDL_GameControllerGetAttached(m) == .SDL_TRUE
+        return native::SDL_GameControllerGetAttached(self.live()) == .SDL_TRUE
     }
 
     /// Query whether a game controller has a given axis.
@@ -314,7 +324,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerHasAxis`: `SDL_bool SDL_GameControllerHasAxis(_SDL_GameController *gamecontroller, SDL_GameControllerAxis axis)`.
     #[main_thread]
     pub fn has_axis(&self, axis: ControllerAxis) -> bool {
-        return native::SDL_GameControllerHasAxis(m, controller_axis_to_c(axis)) == .SDL_TRUE
+        return native::SDL_GameControllerHasAxis(self.live(), controller_axis_to_c(axis)) == .SDL_TRUE
     }
 
     /// Get the current state of an axis control on a game controller.
@@ -323,7 +333,7 @@ pub struct Controller {
     /// -32768 to 32767 for a stick, 0 to 32767 for a trigger; 0 for one it has not.
     #[main_thread]
     pub fn axis(&self, axis: ControllerAxis) -> i16 {
-        return native::SDL_GameControllerGetAxis(m, controller_axis_to_c(axis))
+        return native::SDL_GameControllerGetAxis(self.live(), controller_axis_to_c(axis))
     }
 
     /// Query whether a game controller has a given button.
@@ -331,7 +341,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerHasButton`: `SDL_bool SDL_GameControllerHasButton(_SDL_GameController *gamecontroller, SDL_GameControllerButton button)`.
     #[main_thread]
     pub fn has_button(&self, button: ControllerButton) -> bool {
-        return native::SDL_GameControllerHasButton(m, controller_button_to_c(button)) == .SDL_TRUE
+        return native::SDL_GameControllerHasButton(self.live(), controller_button_to_c(button)) == .SDL_TRUE
     }
 
     /// Get the current state of a button on a game controller.
@@ -340,7 +350,7 @@ pub struct Controller {
     /// Whether it is held.
     #[main_thread]
     pub fn button(&self, button: ControllerButton) -> bool {
-        return native::SDL_GameControllerGetButton(m, controller_button_to_c(button)) != 0
+        return native::SDL_GameControllerGetButton(self.live(), controller_button_to_c(button)) != 0
     }
 
     /// Get the number of touchpads on a game controller.
@@ -348,7 +358,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerGetNumTouchpads`: `int SDL_GameControllerGetNumTouchpads(_SDL_GameController *gamecontroller)`.
     #[main_thread]
     pub fn num_touchpads(&self) -> i32 {
-        return native::SDL_GameControllerGetNumTouchpads(m)
+        return native::SDL_GameControllerGetNumTouchpads(self.live())
     }
 
     /// Get the number of supported simultaneous fingers on a touchpad on a game
@@ -357,7 +367,7 @@ pub struct Controller {
     /// How many fingers it can track.
     #[main_thread]
     pub fn num_touchpad_fingers(&self, touchpad: i32) -> i32 {
-        return native::SDL_GameControllerGetNumTouchpadFingers(m, touchpad)
+        return native::SDL_GameControllerGetNumTouchpadFingers(self.live(), touchpad)
     }
 
     /// Get the current state of a finger on a touchpad on a game controller.
@@ -368,7 +378,7 @@ pub struct Controller {
     pub fn touchpad_finger(&self, touchpad: i32, finger: i32) -> TouchpadFinger? {
         let mut state: u8 = 0
         let mut f = TouchpadFinger{ down: false, x: 0, y: 0, pressure: 0 }
-        if native::SDL_GameControllerGetTouchpadFinger(m, touchpad, finger, &mut state, &mut f.x, &mut f.y, &mut f.pressure) != 0 {
+        if native::SDL_GameControllerGetTouchpadFinger(self.live(), touchpad, finger, &mut state, &mut f.x, &mut f.y, &mut f.pressure) != 0 {
             return none
         }
         f.down = state != 0
@@ -380,7 +390,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerHasSensor`: `SDL_bool SDL_GameControllerHasSensor(_SDL_GameController *gamecontroller, SDL_SensorType type)`.
     #[main_thread]
     pub fn has_sensor(&self, sensor: SensorType) -> bool {
-        return native::SDL_GameControllerHasSensor(m, sensor_type_to_c(sensor)) == .SDL_TRUE
+        return native::SDL_GameControllerHasSensor(self.live(), sensor_type_to_c(sensor)) == .SDL_TRUE
     }
 
     /// Set whether data reporting for a game controller sensor is enabled.
@@ -388,7 +398,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerSetSensorEnabled`: `int SDL_GameControllerSetSensorEnabled(_SDL_GameController *gamecontroller, SDL_SensorType type, SDL_bool enabled)`.
     #[main_thread]
     pub fn set_sensor_enabled(&self, sensor: SensorType, enabled: bool) !-> void {
-        if native::SDL_GameControllerSetSensorEnabled(m, sensor_type_to_c(sensor), sdl_bool(enabled)) != 0 {
+        if native::SDL_GameControllerSetSensorEnabled(self.live(), sensor_type_to_c(sensor), sdl_bool(enabled)) != 0 {
             return error("SDL_GameControllerSetSensorEnabled: {}", get_error())
         }
     }
@@ -398,7 +408,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerIsSensorEnabled`: `SDL_bool SDL_GameControllerIsSensorEnabled(_SDL_GameController *gamecontroller, SDL_SensorType type)`.
     #[main_thread]
     pub fn is_sensor_enabled(&self, sensor: SensorType) -> bool {
-        return native::SDL_GameControllerIsSensorEnabled(m, sensor_type_to_c(sensor)) == .SDL_TRUE
+        return native::SDL_GameControllerIsSensorEnabled(self.live(), sensor_type_to_c(sensor)) == .SDL_TRUE
     }
 
     /// Get the data rate (number of events per second) of a game controller
@@ -407,7 +417,7 @@ pub struct Controller {
     /// Readings a second, or 0 when it does not say.
     #[main_thread]
     pub fn sensor_data_rate(&self, sensor: SensorType) -> f32 {
-        return native::SDL_GameControllerGetSensorDataRate(m, sensor_type_to_c(sensor))
+        return native::SDL_GameControllerGetSensorDataRate(self.live(), sensor_type_to_c(sensor))
     }
 
     /// Get the current state of a game controller sensor.
@@ -420,7 +430,7 @@ pub struct Controller {
         let p = unsafe {
             data.ptr
         }
-        if native::SDL_GameControllerGetSensorData(m, sensor_type_to_c(sensor), p, data.len as i32) != 0 {
+        if native::SDL_GameControllerGetSensorData(self.live(), sensor_type_to_c(sensor), p, data.len as i32) != 0 {
             return error("SDL_GameControllerGetSensorData: {}", get_error())
         }
     }
@@ -432,7 +442,7 @@ pub struct Controller {
     /// stops it.
     #[main_thread]
     pub fn rumble(&self, low_frequency: u16, high_frequency: u16, duration_ms: u32) !-> void {
-        if native::SDL_GameControllerRumble(m, low_frequency, high_frequency, duration_ms) != 0 {
+        if native::SDL_GameControllerRumble(self.live(), low_frequency, high_frequency, duration_ms) != 0 {
             return error("SDL_GameControllerRumble: {}", get_error())
         }
     }
@@ -442,7 +452,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerRumbleTriggers`: `int SDL_GameControllerRumbleTriggers(_SDL_GameController *gamecontroller, unsigned short left_rumble, unsigned short right_rumble, unsigned int duration_ms)`.
     #[main_thread]
     pub fn rumble_triggers(&self, left: u16, right: u16, duration_ms: u32) !-> void {
-        if native::SDL_GameControllerRumbleTriggers(m, left, right, duration_ms) != 0 {
+        if native::SDL_GameControllerRumbleTriggers(self.live(), left, right, duration_ms) != 0 {
             return error("SDL_GameControllerRumbleTriggers: {}", get_error())
         }
     }
@@ -452,7 +462,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerHasRumble`: `SDL_bool SDL_GameControllerHasRumble(_SDL_GameController *gamecontroller)`.
     #[main_thread]
     pub fn has_rumble(&self) -> bool {
-        return native::SDL_GameControllerHasRumble(m) == .SDL_TRUE
+        return native::SDL_GameControllerHasRumble(self.live()) == .SDL_TRUE
     }
 
     /// Query whether a game controller has rumble support on triggers.
@@ -460,7 +470,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerHasRumbleTriggers`: `SDL_bool SDL_GameControllerHasRumbleTriggers(_SDL_GameController *gamecontroller)`.
     #[main_thread]
     pub fn has_rumble_triggers(&self) -> bool {
-        return native::SDL_GameControllerHasRumbleTriggers(m) == .SDL_TRUE
+        return native::SDL_GameControllerHasRumbleTriggers(self.live()) == .SDL_TRUE
     }
 
     /// Query whether a game controller has an LED.
@@ -468,7 +478,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerHasLED`: `SDL_bool SDL_GameControllerHasLED(_SDL_GameController *gamecontroller)`.
     #[main_thread]
     pub fn has_led(&self) -> bool {
-        return native::SDL_GameControllerHasLED(m) == .SDL_TRUE
+        return native::SDL_GameControllerHasLED(self.live()) == .SDL_TRUE
     }
 
     /// Update a game controller's LED color.
@@ -476,7 +486,7 @@ pub struct Controller {
     /// The library's `SDL_GameControllerSetLED`: `int SDL_GameControllerSetLED(_SDL_GameController *gamecontroller, unsigned char red, unsigned char green, unsigned char blue)`.
     #[main_thread]
     pub fn set_led(&self, red: u8, green: u8, blue: u8) !-> void {
-        if native::SDL_GameControllerSetLED(m, red, green, blue) != 0 {
+        if native::SDL_GameControllerSetLED(self.live(), red, green, blue) != 0 {
             return error("SDL_GameControllerSetLED: {}", get_error())
         }
     }
@@ -488,7 +498,7 @@ impl Drop for Controller {
     /// The library's `SDL_GameControllerClose`: `void SDL_GameControllerClose(_SDL_GameController *gamecontroller)`.
     #[main_thread]
     fn drop(&mut self) {
-        if alive(m_made) {
+        if alive(.CONTROLLER, m_made) {
             native::SDL_GameControllerClose(m)
         }
     }

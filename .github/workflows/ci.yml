@@ -126,7 +126,7 @@ jobs:
         run: |
           $dz = Join-Path $env:GITHUB_WORKSPACE "dazzle/target/debug/dz"
           if ($IsWindows) { $dz += ".exe" }
-          $files = (Get-ChildItem src, examples -Recurse -Filter *.dz).FullName
+          $files = (Get-ChildItem src, examples, misuse -Recurse -Filter *.dz).FullName
           & $dz fmt --check @files
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $dz check .
@@ -135,3 +135,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $dz build examples/hello
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # What the binding is to refuse, and to stop as it runs. One system is enough.
+      - name: Misuse
+        if: matrix.name == 'linux'
+        run: python3 misuse/run.py "$GITHUB_WORKSPACE/dazzle/target/debug/dz"

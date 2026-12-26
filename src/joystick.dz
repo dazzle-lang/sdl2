@@ -131,7 +131,17 @@ pub struct Joystick {
         }
         // An opened joystick is the caller's to close.
         return unsafe {
-            Joystick{ m: p, m_made: generation() }
+            Joystick{ m: p, m_made: era(.JOYSTICK) }
+        }
+    }
+
+    /// SDL's joystick, which it still has: every call to SDL about one goes through here.
+    #[main_thread]
+    pub(module) fn live(&self) -> ^mut native::SDL_Joystick in self {
+        must_live(.JOYSTICK, m_made, "joystick")
+        // Open until this handle is dropped.
+        return unsafe {
+            m as ^mut native::SDL_Joystick
         }
     }
 
@@ -140,7 +150,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickName`: `const char *SDL_JoystickName(_SDL_Joystick *joystick)`.
     #[main_thread]
     pub fn name(&self) -> String? {
-        return text_or_none(native::SDL_JoystickName(m))
+        return text_or_none(native::SDL_JoystickName(self.live()))
     }
 
     /// Get the implementation dependent path of a joystick.
@@ -148,7 +158,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickPath`: `const char *SDL_JoystickPath(_SDL_Joystick *joystick)`.
     #[main_thread]
     pub fn path(&self) -> String? {
-        return text_or_none(native::SDL_JoystickPath(m))
+        return text_or_none(native::SDL_JoystickPath(self.live()))
     }
 
     /// Get the instance ID of an opened joystick.
@@ -157,7 +167,7 @@ pub struct Joystick {
     /// The id its events name, `which`.
     #[main_thread]
     pub fn instance_id(&self) -> i32 {
-        return native::SDL_JoystickInstanceID(m)
+        return native::SDL_JoystickInstanceID(self.live())
     }
 
     /// Get the player index of an opened joystick.
@@ -166,7 +176,7 @@ pub struct Joystick {
     /// `none` where it has none.
     #[main_thread]
     pub fn player_index(&self) -> i32? {
-        let i = native::SDL_JoystickGetPlayerIndex(m)
+        let i = native::SDL_JoystickGetPlayerIndex(self.live())
         if i < 0 {
             return none
         }
@@ -179,7 +189,7 @@ pub struct Joystick {
     /// `none` takes its index away.
     #[main_thread]
     pub fn set_player_index(&self, index: i32?) {
-        native::SDL_JoystickSetPlayerIndex(m, index or -1)
+        native::SDL_JoystickSetPlayerIndex(self.live(), index or -1)
     }
 
     /// Get the USB vendor ID of an opened joystick, if available.
@@ -187,7 +197,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickGetVendor`: `unsigned short SDL_JoystickGetVendor(_SDL_Joystick *joystick)`.
     #[main_thread]
     pub fn vendor(&self) -> u16 {
-        return native::SDL_JoystickGetVendor(m)
+        return native::SDL_JoystickGetVendor(self.live())
     }
 
     /// Get the USB product ID of an opened joystick, if available.
@@ -195,7 +205,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickGetProduct`: `unsigned short SDL_JoystickGetProduct(_SDL_Joystick *joystick)`.
     #[main_thread]
     pub fn product(&self) -> u16 {
-        return native::SDL_JoystickGetProduct(m)
+        return native::SDL_JoystickGetProduct(self.live())
     }
 
     /// Get the product version of an opened joystick, if available.
@@ -203,7 +213,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickGetProductVersion`: `unsigned short SDL_JoystickGetProductVersion(_SDL_Joystick *joystick)`.
     #[main_thread]
     pub fn product_version(&self) -> u16 {
-        return native::SDL_JoystickGetProductVersion(m)
+        return native::SDL_JoystickGetProductVersion(self.live())
     }
 
     /// Get the firmware version of an opened joystick, if available.
@@ -211,7 +221,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickGetFirmwareVersion`: `unsigned short SDL_JoystickGetFirmwareVersion(_SDL_Joystick *joystick)`.
     #[main_thread]
     pub fn firmware_version(&self) -> u16 {
-        return native::SDL_JoystickGetFirmwareVersion(m)
+        return native::SDL_JoystickGetFirmwareVersion(self.live())
     }
 
     /// Get the serial number of an opened joystick, if available.
@@ -219,7 +229,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickGetSerial`: `const char *SDL_JoystickGetSerial(_SDL_Joystick *joystick)`.
     #[main_thread]
     pub fn serial(&self) -> String? {
-        return text_or_none(native::SDL_JoystickGetSerial(m))
+        return text_or_none(native::SDL_JoystickGetSerial(self.live()))
     }
 
     /// Get the type of an opened joystick.
@@ -227,7 +237,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickGetType`: `SDL_JoystickType SDL_JoystickGetType(_SDL_Joystick *joystick)`.
     #[main_thread]
     pub fn joystick_type(&self) -> JoystickType {
-        let t = native::SDL_JoystickGetType(m)
+        let t = native::SDL_JoystickGetType(self.live())
         return JoystickType::from_value(t as i64) or .UNKNOWN
     }
 
@@ -237,7 +247,7 @@ pub struct Joystick {
     /// `false` once it is unplugged: drop it.
     #[main_thread]
     pub fn attached(&self) -> bool {
-        return native::SDL_JoystickGetAttached(m) == .SDL_TRUE
+        return native::SDL_JoystickGetAttached(self.live()) == .SDL_TRUE
     }
 
     /// Get the number of general axis controls on a joystick.
@@ -245,7 +255,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickNumAxes`: `int SDL_JoystickNumAxes(_SDL_Joystick *joystick)`.
     #[main_thread]
     pub fn num_axes(&self) -> i32 {
-        return native::SDL_JoystickNumAxes(m)
+        return native::SDL_JoystickNumAxes(self.live())
     }
 
     /// Get the number of trackballs on a joystick.
@@ -253,7 +263,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickNumBalls`: `int SDL_JoystickNumBalls(_SDL_Joystick *joystick)`.
     #[main_thread]
     pub fn num_balls(&self) -> i32 {
-        return native::SDL_JoystickNumBalls(m)
+        return native::SDL_JoystickNumBalls(self.live())
     }
 
     /// Get the number of POV hats on a joystick.
@@ -261,7 +271,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickNumHats`: `int SDL_JoystickNumHats(_SDL_Joystick *joystick)`.
     #[main_thread]
     pub fn num_hats(&self) -> i32 {
-        return native::SDL_JoystickNumHats(m)
+        return native::SDL_JoystickNumHats(self.live())
     }
 
     /// Get the number of buttons on a joystick.
@@ -269,7 +279,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickNumButtons`: `int SDL_JoystickNumButtons(_SDL_Joystick *joystick)`.
     #[main_thread]
     pub fn num_buttons(&self) -> i32 {
-        return native::SDL_JoystickNumButtons(m)
+        return native::SDL_JoystickNumButtons(self.live())
     }
 
     /// Get the current state of an axis control on a joystick.
@@ -278,7 +288,7 @@ pub struct Joystick {
     /// -32768 to 32767; 0 for an axis it has not.
     #[main_thread]
     pub fn axis(&self, axis: i32) -> i16 {
-        return native::SDL_JoystickGetAxis(m, axis)
+        return native::SDL_JoystickGetAxis(self.live(), axis)
     }
 
     /// Get the initial state of an axis control on a joystick.
@@ -288,7 +298,7 @@ pub struct Joystick {
     #[main_thread]
     pub fn axis_initial_state(&self, axis: i32) -> i16? {
         let mut v: i16 = 0
-        if native::SDL_JoystickGetAxisInitialState(m, axis, &mut v) == .SDL_FALSE {
+        if native::SDL_JoystickGetAxisInitialState(self.live(), axis, &mut v) == .SDL_FALSE {
             return none
         }
         return v
@@ -300,7 +310,7 @@ pub struct Joystick {
     /// The directions it is held in: none when centred.
     #[main_thread]
     pub fn hat(&self, hat: i32) -> Hat {
-        return native::SDL_JoystickGetHat(m, hat) as Hat
+        return native::SDL_JoystickGetHat(self.live(), hat) as Hat
     }
 
     /// Get the ball axis change since the last poll.
@@ -311,7 +321,7 @@ pub struct Joystick {
     pub fn ball(&self, ball: i32) !-> (i32, i32) {
         let mut dx: i32 = 0
         let mut dy: i32 = 0
-        if native::SDL_JoystickGetBall(m, ball, &mut dx, &mut dy) != 0 {
+        if native::SDL_JoystickGetBall(self.live(), ball, &mut dx, &mut dy) != 0 {
             return error("SDL_JoystickGetBall: {}", get_error())
         }
         return (dx, dy)
@@ -323,7 +333,7 @@ pub struct Joystick {
     /// Whether it is held.
     #[main_thread]
     pub fn button(&self, button: i32) -> bool {
-        return native::SDL_JoystickGetButton(m, button) != 0
+        return native::SDL_JoystickGetButton(self.live(), button) != 0
     }
 
     /// Start a rumble effect.
@@ -333,7 +343,7 @@ pub struct Joystick {
     /// stops it.
     #[main_thread]
     pub fn rumble(&self, low_frequency: u16, high_frequency: u16, duration_ms: u32) !-> void {
-        if native::SDL_JoystickRumble(m, low_frequency, high_frequency, duration_ms) != 0 {
+        if native::SDL_JoystickRumble(self.live(), low_frequency, high_frequency, duration_ms) != 0 {
             return error("SDL_JoystickRumble: {}", get_error())
         }
     }
@@ -343,7 +353,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickRumbleTriggers`: `int SDL_JoystickRumbleTriggers(_SDL_Joystick *joystick, unsigned short left_rumble, unsigned short right_rumble, unsigned int duration_ms)`.
     #[main_thread]
     pub fn rumble_triggers(&self, left: u16, right: u16, duration_ms: u32) !-> void {
-        if native::SDL_JoystickRumbleTriggers(m, left, right, duration_ms) != 0 {
+        if native::SDL_JoystickRumbleTriggers(self.live(), left, right, duration_ms) != 0 {
             return error("SDL_JoystickRumbleTriggers: {}", get_error())
         }
     }
@@ -353,7 +363,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickHasRumble`: `SDL_bool SDL_JoystickHasRumble(_SDL_Joystick *joystick)`.
     #[main_thread]
     pub fn has_rumble(&self) -> bool {
-        return native::SDL_JoystickHasRumble(m) == .SDL_TRUE
+        return native::SDL_JoystickHasRumble(self.live()) == .SDL_TRUE
     }
 
     /// Query whether a joystick has rumble support on triggers.
@@ -361,7 +371,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickHasRumbleTriggers`: `SDL_bool SDL_JoystickHasRumbleTriggers(_SDL_Joystick *joystick)`.
     #[main_thread]
     pub fn has_rumble_triggers(&self) -> bool {
-        return native::SDL_JoystickHasRumbleTriggers(m) == .SDL_TRUE
+        return native::SDL_JoystickHasRumbleTriggers(self.live()) == .SDL_TRUE
     }
 
     /// Query whether a joystick has an LED.
@@ -369,7 +379,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickHasLED`: `SDL_bool SDL_JoystickHasLED(_SDL_Joystick *joystick)`.
     #[main_thread]
     pub fn has_led(&self) -> bool {
-        return native::SDL_JoystickHasLED(m) == .SDL_TRUE
+        return native::SDL_JoystickHasLED(self.live()) == .SDL_TRUE
     }
 
     /// Update a joystick's LED color.
@@ -377,7 +387,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickSetLED`: `int SDL_JoystickSetLED(_SDL_Joystick *joystick, unsigned char red, unsigned char green, unsigned char blue)`.
     #[main_thread]
     pub fn set_led(&self, red: u8, green: u8, blue: u8) !-> void {
-        if native::SDL_JoystickSetLED(m, red, green, blue) != 0 {
+        if native::SDL_JoystickSetLED(self.live(), red, green, blue) != 0 {
             return error("SDL_JoystickSetLED: {}", get_error())
         }
     }
@@ -387,7 +397,7 @@ pub struct Joystick {
     /// The library's `SDL_JoystickCurrentPowerLevel`: `SDL_JoystickPowerLevel SDL_JoystickCurrentPowerLevel(_SDL_Joystick *joystick)`.
     #[main_thread]
     pub fn power_level(&self) -> PowerLevel {
-        let l = native::SDL_JoystickCurrentPowerLevel(m)
+        let l = native::SDL_JoystickCurrentPowerLevel(self.live())
         return PowerLevel::from_value(l as i64) or .UNKNOWN
     }
 }
@@ -398,7 +408,7 @@ impl Drop for Joystick {
     /// The library's `SDL_JoystickClose`: `void SDL_JoystickClose(_SDL_Joystick *joystick)`.
     #[main_thread]
     fn drop(&mut self) {
-        if alive(m_made) {
+        if alive(.JOYSTICK, m_made) {
             native::SDL_JoystickClose(m)
         }
     }

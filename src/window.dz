@@ -64,7 +64,7 @@ impl Drop for WindowHandle {
     /// The library's `SDL_DestroyWindow`: `void SDL_DestroyWindow(SDL_Window *window)`.
     #[main_thread]
     fn drop(&mut self) {
-        if alive(made) {
+        if alive(.VIDEO, made) {
             native::SDL_DestroyWindow(m)
         }
     }
@@ -75,6 +75,7 @@ impl Drop for WindowHandle {
 pub struct Window {
     pub(module) m:        ^mut native::SDL_Window
     pub(module) m_handle: Rc<WindowHandle>
+    pub(module) m_made:   u64
 
     /// Create a window with the specified position, dimensions, and flags.
     ///
@@ -89,24 +90,36 @@ pub struct Window {
         }
         // SDL_CreateWindow's window is the caller's to destroy, and the handle is its one owner.
         let handle = unsafe {
-            WindowHandle{ m: p, made: generation() }
+            WindowHandle{ m: p, made: era(.VIDEO) }
         }
-        return Window{ m: p, m_handle: Rc<WindowHandle>(handle) }
+        return Window{ m: p, m_handle: Rc<WindowHandle>(handle), m_made: era(.VIDEO) }
     }
 
     /// Another `Window` of the same window, which stays open until every one of it, and its
     /// renderer and GL context, is dropped: for what keeps SDL's pointer to it, as Dear
     /// ImGui's SDL2 backend does.
     pub fn share(&self) -> Window {
-        return Window{ m: m, m_handle: m_handle.clone() }
+        return Window{ m: m, m_handle: m_handle.clone(), m_made: m_made }
     }
 
     /// SDL's own `SDL_Window*`, for a library over SDL's C that takes one, as Dear ImGui's
     /// SDL2 backend does. It is good while this `Window` is: what keeps it longer keeps a
     /// `share` of the window with it.
+    #[main_thread]
     pub fn native(&self) -> ^mut void in self {
+        // The same pointer as another type.
         return unsafe {
-            m as ^mut void
+            self.live() as ^mut void
+        }
+    }
+
+    /// SDL's window, which it still has: every call to SDL about one goes through here.
+    #[main_thread]
+    pub(module) fn live(&self) -> ^mut native::SDL_Window in self {
+        must_live(.VIDEO, m_made, "window")
+        // `m_handle` keeps it, and this `Window` keeps `m_handle`.
+        return unsafe {
+            m as ^mut native::SDL_Window
         }
     }
 
@@ -116,7 +129,7 @@ pub struct Window {
     /// What an event names it by.
     #[main_thread]
     pub fn id(&self) -> u32 {
-        return native::SDL_GetWindowID(m)
+        return native::SDL_GetWindowID(self.live())
     }
 
     /// Get the window flags.
@@ -124,7 +137,7 @@ pub struct Window {
     /// The library's `SDL_GetWindowFlags`: `unsigned int SDL_GetWindowFlags(SDL_Window *window)`.
     #[main_thread]
     pub fn flags(&self) -> WindowFlags {
-        return native::SDL_GetWindowFlags(m) as WindowFlags
+        return native::SDL_GetWindowFlags(self.live()) as WindowFlags
     }
 
     /// Set the title of a window.
@@ -132,7 +145,7 @@ pub struct Window {
     /// The library's `SDL_SetWindowTitle`: `void SDL_SetWindowTitle(SDL_Window *window, const char *title)`.
     #[main_thread]
     pub fn set_title(&self, title: &cstr) {
-        native::SDL_SetWindowTitle(m, title)
+        native::SDL_SetWindowTitle(self.live(), title)
     }
 
     /// Get the title of a window.
@@ -141,7 +154,7 @@ pub struct Window {
     /// Copied.
     #[main_thread]
     pub fn title(&self) -> String {
-        return text_of(native::SDL_GetWindowTitle(m))
+        return text_of(native::SDL_GetWindowTitle(self.live()))
     }
 
     /// Set the icon for a window.
@@ -150,7 +163,7 @@ pub struct Window {
     /// SDL copies the icon: the surface may be dropped after.
     #[main_thread]
     pub fn set_icon(&self, icon: &Surface) {
-        native::SDL_SetWindowIcon(m, icon.m)
+        native::SDL_SetWindowIcon(self.live(), icon.m)
     }
 
     /// Set the position of a window.
@@ -158,7 +171,7 @@ pub struct Window {
     /// The library's `SDL_SetWindowPosition`: `void SDL_SetWindowPosition(SDL_Window *window, int x, int y)`.
     #[main_thread]
     pub fn set_position(&self, x: i32, y: i32) {
-        native::SDL_SetWindowPosition(m, x, y)
+        native::SDL_SetWindowPosition(self.live(), x, y)
     }
 
     /// Get the position of a window.
@@ -168,7 +181,7 @@ pub struct Window {
     pub fn position(&self) -> (i32, i32) {
         let mut x: i32 = 0
         let mut y: i32 = 0
-        native::SDL_GetWindowPosition(m, &mut x, &mut y)
+        native::SDL_GetWindowPosition(self.live(), &mut x, &mut y)
         return (x, y)
     }
 
@@ -177,7 +190,7 @@ pub struct Window {
     /// The library's `SDL_SetWindowSize`: `void SDL_SetWindowSize(SDL_Window *window, int w, int h)`.
     #[main_thread]
     pub fn set_size(&self, w: i32, h: i32) {
-        native::SDL_SetWindowSize(m, w, h)
+        native::SDL_SetWindowSize(self.live(), w, h)
     }
 
     /// Get the size of a window's client area.
@@ -189,7 +202,7 @@ pub struct Window {
     pub fn size(&self) -> (i32, i32) {
         let mut w: i32 = 0
         let mut h: i32 = 0
-        native::SDL_GetWindowSize(m, &mut w, &mut h)
+        native::SDL_GetWindowSize(self.live(), &mut w, &mut h)
         return (w, h)
     }
 
@@ -200,7 +213,7 @@ pub struct Window {
     pub fn size_in_pixels(&self) -> (i32, i32) {
         let mut w: i32 = 0
         let mut h: i32 = 0
-        native::SDL_GetWindowSizeInPixels(m, &mut w, &mut h)
+        native::SDL_GetWindowSizeInPixels(self.live(), &mut w, &mut h)
         return (w, h)
     }
 
@@ -214,7 +227,7 @@ pub struct Window {
         let mut left: i32 = 0
         let mut bottom: i32 = 0
         let mut right: i32 = 0
-        if native::SDL_GetWindowBordersSize(m, &mut top, &mut left, &mut bottom, &mut right) != 0 {
+        if native::SDL_GetWindowBordersSize(self.live(), &mut top, &mut left, &mut bottom, &mut right) != 0 {
             return error("SDL_GetWindowBordersSize: {}", get_error())
         }
         return (top, left, bottom, right)
@@ -225,7 +238,7 @@ pub struct Window {
     /// The library's `SDL_SetWindowMinimumSize`: `void SDL_SetWindowMinimumSize(SDL_Window *window, int min_w, int min_h)`.
     #[main_thread]
     pub fn set_minimum_size(&self, min_w: i32, min_h: i32) {
-        native::SDL_SetWindowMinimumSize(m, min_w, min_h)
+        native::SDL_SetWindowMinimumSize(self.live(), min_w, min_h)
     }
 
     /// Get the minimum size of a window's client area.
@@ -235,7 +248,7 @@ pub struct Window {
     pub fn minimum_size(&self) -> (i32, i32) {
         let mut w: i32 = 0
         let mut h: i32 = 0
-        native::SDL_GetWindowMinimumSize(m, &mut w, &mut h)
+        native::SDL_GetWindowMinimumSize(self.live(), &mut w, &mut h)
         return (w, h)
     }
 
@@ -244,7 +257,7 @@ pub struct Window {
     /// The library's `SDL_SetWindowMaximumSize`: `void SDL_SetWindowMaximumSize(SDL_Window *window, int max_w, int max_h)`.
     #[main_thread]
     pub fn set_maximum_size(&self, max_w: i32, max_h: i32) {
-        native::SDL_SetWindowMaximumSize(m, max_w, max_h)
+        native::SDL_SetWindowMaximumSize(self.live(), max_w, max_h)
     }
 
     /// Get the maximum size of a window's client area.
@@ -254,7 +267,7 @@ pub struct Window {
     pub fn maximum_size(&self) -> (i32, i32) {
         let mut w: i32 = 0
         let mut h: i32 = 0
-        native::SDL_GetWindowMaximumSize(m, &mut w, &mut h)
+        native::SDL_GetWindowMaximumSize(self.live(), &mut w, &mut h)
         return (w, h)
     }
 
@@ -263,7 +276,7 @@ pub struct Window {
     /// The library's `SDL_SetWindowBordered`: `void SDL_SetWindowBordered(SDL_Window *window, SDL_bool bordered)`.
     #[main_thread]
     pub fn set_bordered(&self, bordered: bool) {
-        native::SDL_SetWindowBordered(m, sdl_bool(bordered))
+        native::SDL_SetWindowBordered(self.live(), sdl_bool(bordered))
     }
 
     /// Set the user-resizable state of a window.
@@ -271,7 +284,7 @@ pub struct Window {
     /// The library's `SDL_SetWindowResizable`: `void SDL_SetWindowResizable(SDL_Window *window, SDL_bool resizable)`.
     #[main_thread]
     pub fn set_resizable(&self, resizable: bool) {
-        native::SDL_SetWindowResizable(m, sdl_bool(resizable))
+        native::SDL_SetWindowResizable(self.live(), sdl_bool(resizable))
     }
 
     /// Set the window to always be above the others.
@@ -279,7 +292,7 @@ pub struct Window {
     /// The library's `SDL_SetWindowAlwaysOnTop`: `void SDL_SetWindowAlwaysOnTop(SDL_Window *window, SDL_bool on_top)`.
     #[main_thread]
     pub fn set_always_on_top(&self, on_top: bool) {
-        native::SDL_SetWindowAlwaysOnTop(m, sdl_bool(on_top))
+        native::SDL_SetWindowAlwaysOnTop(self.live(), sdl_bool(on_top))
     }
 
     /// Show a window.
@@ -287,7 +300,7 @@ pub struct Window {
     /// The library's `SDL_ShowWindow`: `void SDL_ShowWindow(SDL_Window *window)`.
     #[main_thread]
     pub fn show(&self) {
-        native::SDL_ShowWindow(m)
+        native::SDL_ShowWindow(self.live())
     }
 
     /// Hide a window.
@@ -295,7 +308,7 @@ pub struct Window {
     /// The library's `SDL_HideWindow`: `void SDL_HideWindow(SDL_Window *window)`.
     #[main_thread]
     pub fn hide(&self) {
-        native::SDL_HideWindow(m)
+        native::SDL_HideWindow(self.live())
     }
 
     /// Raise a window above other windows and set the input focus.
@@ -303,7 +316,7 @@ pub struct Window {
     /// The library's `SDL_RaiseWindow`: `void SDL_RaiseWindow(SDL_Window *window)`.
     #[main_thread]
     pub fn raise(&self) {
-        native::SDL_RaiseWindow(m)
+        native::SDL_RaiseWindow(self.live())
     }
 
     /// Make a window as large as possible.
@@ -311,7 +324,7 @@ pub struct Window {
     /// The library's `SDL_MaximizeWindow`: `void SDL_MaximizeWindow(SDL_Window *window)`.
     #[main_thread]
     pub fn maximize(&self) {
-        native::SDL_MaximizeWindow(m)
+        native::SDL_MaximizeWindow(self.live())
     }
 
     /// Minimize a window to an iconic representation.
@@ -319,7 +332,7 @@ pub struct Window {
     /// The library's `SDL_MinimizeWindow`: `void SDL_MinimizeWindow(SDL_Window *window)`.
     #[main_thread]
     pub fn minimize(&self) {
-        native::SDL_MinimizeWindow(m)
+        native::SDL_MinimizeWindow(self.live())
     }
 
     /// Restore the size and position of a minimized or maximized window.
@@ -327,7 +340,7 @@ pub struct Window {
     /// The library's `SDL_RestoreWindow`: `void SDL_RestoreWindow(SDL_Window *window)`.
     #[main_thread]
     pub fn restore(&self) {
-        native::SDL_RestoreWindow(m)
+        native::SDL_RestoreWindow(self.live())
     }
 
     /// Set a window's fullscreen state.
@@ -347,7 +360,7 @@ pub struct Window {
                 flags = native::SDL_WINDOW_FULLSCREEN_DESKTOP as u32
             }
         }
-        if native::SDL_SetWindowFullscreen(m, flags) != 0 {
+        if native::SDL_SetWindowFullscreen(self.live(), flags) != 0 {
             return error("SDL_SetWindowFullscreen: {}", get_error())
         }
     }
@@ -357,7 +370,7 @@ pub struct Window {
     /// The library's `SDL_SetWindowGrab`: `void SDL_SetWindowGrab(SDL_Window *window, SDL_bool grabbed)`.
     #[main_thread]
     pub fn set_grab(&self, grabbed: bool) {
-        native::SDL_SetWindowGrab(m, sdl_bool(grabbed))
+        native::SDL_SetWindowGrab(self.live(), sdl_bool(grabbed))
     }
 
     /// Set a window's keyboard grab mode.
@@ -365,7 +378,7 @@ pub struct Window {
     /// The library's `SDL_SetWindowKeyboardGrab`: `void SDL_SetWindowKeyboardGrab(SDL_Window *window, SDL_bool grabbed)`.
     #[main_thread]
     pub fn set_keyboard_grab(&self, grabbed: bool) {
-        native::SDL_SetWindowKeyboardGrab(m, sdl_bool(grabbed))
+        native::SDL_SetWindowKeyboardGrab(self.live(), sdl_bool(grabbed))
     }
 
     /// Set a window's mouse grab mode.
@@ -373,7 +386,7 @@ pub struct Window {
     /// The library's `SDL_SetWindowMouseGrab`: `void SDL_SetWindowMouseGrab(SDL_Window *window, SDL_bool grabbed)`.
     #[main_thread]
     pub fn set_mouse_grab(&self, grabbed: bool) {
-        native::SDL_SetWindowMouseGrab(m, sdl_bool(grabbed))
+        native::SDL_SetWindowMouseGrab(self.live(), sdl_bool(grabbed))
     }
 
     /// Get a window's input grab mode.
@@ -381,7 +394,7 @@ pub struct Window {
     /// The library's `SDL_GetWindowGrab`: `SDL_bool SDL_GetWindowGrab(SDL_Window *window)`.
     #[main_thread]
     pub fn grab(&self) -> bool {
-        return native::SDL_GetWindowGrab(m) == .SDL_TRUE
+        return native::SDL_GetWindowGrab(self.live()) == .SDL_TRUE
     }
 
     /// Get a window's keyboard grab mode.
@@ -389,7 +402,7 @@ pub struct Window {
     /// The library's `SDL_GetWindowKeyboardGrab`: `SDL_bool SDL_GetWindowKeyboardGrab(SDL_Window *window)`.
     #[main_thread]
     pub fn keyboard_grab(&self) -> bool {
-        return native::SDL_GetWindowKeyboardGrab(m) == .SDL_TRUE
+        return native::SDL_GetWindowKeyboardGrab(self.live()) == .SDL_TRUE
     }
 
     /// Get a window's mouse grab mode.
@@ -397,7 +410,7 @@ pub struct Window {
     /// The library's `SDL_GetWindowMouseGrab`: `SDL_bool SDL_GetWindowMouseGrab(SDL_Window *window)`.
     #[main_thread]
     pub fn mouse_grab(&self) -> bool {
-        return native::SDL_GetWindowMouseGrab(m) == .SDL_TRUE
+        return native::SDL_GetWindowMouseGrab(self.live()) == .SDL_TRUE
     }
 
     /// Confines the cursor to the specified area of a window.
@@ -409,9 +422,9 @@ pub struct Window {
         let mut r = 0
         if let c = rect {
             let cr = rect_to_c(c)
-            r = native::SDL_SetWindowMouseRect(m, &cr)
+            r = native::SDL_SetWindowMouseRect(self.live(), &cr)
         } else {
-            r = native::SDL_SetWindowMouseRect(m, null)
+            r = native::SDL_SetWindowMouseRect(self.live(), null)
         }
         if r != 0 {
             return error("SDL_SetWindowMouseRect: {}", get_error())
@@ -424,7 +437,7 @@ pub struct Window {
     /// `none` when the mouse is not kept to one.
     #[main_thread]
     pub fn mouse_rect(&self) -> Rect? {
-        let p = native::SDL_GetWindowMouseRect(m)
+        let p = native::SDL_GetWindowMouseRect(self.live())
         if p == null {
             return none
         }
@@ -439,7 +452,7 @@ pub struct Window {
     /// From 0, clear, to 1, opaque; SDL's error where the system cannot.
     #[main_thread]
     pub fn set_opacity(&self, opacity: f32) !-> void {
-        if native::SDL_SetWindowOpacity(m, opacity) != 0 {
+        if native::SDL_SetWindowOpacity(self.live(), opacity) != 0 {
             return error("SDL_SetWindowOpacity: {}", get_error())
         }
     }
@@ -450,7 +463,7 @@ pub struct Window {
     #[main_thread]
     pub fn opacity(&self) !-> f32 {
         let mut o: f32 = 1
-        if native::SDL_GetWindowOpacity(m, &mut o) != 0 {
+        if native::SDL_GetWindowOpacity(self.live(), &mut o) != 0 {
             return error("SDL_GetWindowOpacity: {}", get_error())
         }
         return o
@@ -462,7 +475,7 @@ pub struct Window {
     /// On X11 alone.
     #[main_thread]
     pub fn set_modal_for(&self, parent: &Window) !-> void {
-        if native::SDL_SetWindowModalFor(m, parent.m) != 0 {
+        if native::SDL_SetWindowModalFor(self.live(), parent.live()) != 0 {
             return error("SDL_SetWindowModalFor: {}", get_error())
         }
     }
@@ -472,7 +485,7 @@ pub struct Window {
     /// The library's `SDL_SetWindowInputFocus`: `int SDL_SetWindowInputFocus(SDL_Window *window)`.
     #[main_thread]
     pub fn set_input_focus(&self) !-> void {
-        if native::SDL_SetWindowInputFocus(m) != 0 {
+        if native::SDL_SetWindowInputFocus(self.live()) != 0 {
             return error("SDL_SetWindowInputFocus: {}", get_error())
         }
     }
@@ -483,7 +496,7 @@ pub struct Window {
     #[main_thread]
     pub fn flash(&self, operation: FlashOperation) !-> void {
         let op = flash_operation_to_c(operation)
-        if native::SDL_FlashWindow(m, op) != 0 {
+        if native::SDL_FlashWindow(self.live(), op) != 0 {
             return error("SDL_FlashWindow: {}", get_error())
         }
     }
@@ -493,7 +506,7 @@ pub struct Window {
     /// The library's `SDL_GetWindowDisplayIndex`: `int SDL_GetWindowDisplayIndex(SDL_Window *window)`.
     #[main_thread]
     pub fn display_index(&self) !-> i32 {
-        let i = native::SDL_GetWindowDisplayIndex(m)
+        let i = native::SDL_GetWindowDisplayIndex(self.live())
         if i < 0 {
             return error("SDL_GetWindowDisplayIndex: {}", get_error())
         }
@@ -509,9 +522,9 @@ pub struct Window {
         let mut r = 0
         if let d = mode {
             let c = display_mode_to_c(d)
-            r = native::SDL_SetWindowDisplayMode(m, &c)
+            r = native::SDL_SetWindowDisplayMode(self.live(), &c)
         } else {
-            r = native::SDL_SetWindowDisplayMode(m, null)
+            r = native::SDL_SetWindowDisplayMode(self.live(), null)
         }
         if r != 0 {
             return error("SDL_SetWindowDisplayMode: {}", get_error())
@@ -524,7 +537,7 @@ pub struct Window {
     #[main_thread]
     pub fn display_mode(&self) !-> DisplayMode {
         let mut c = empty_display_mode()
-        if native::SDL_GetWindowDisplayMode(m, &mut c) != 0 {
+        if native::SDL_GetWindowDisplayMode(self.live(), &mut c) != 0 {
             return error("SDL_GetWindowDisplayMode: {}", get_error())
         }
         return display_mode_from_c(c)
@@ -535,7 +548,7 @@ pub struct Window {
     /// The library's `SDL_GetWindowPixelFormat`: `unsigned int SDL_GetWindowPixelFormat(SDL_Window *window)`.
     #[main_thread]
     pub fn pixel_format(&self) -> PixelFormat {
-        return PixelFormat::from_value(native::SDL_GetWindowPixelFormat(m) as i64) or .UNKNOWN
+        return PixelFormat::from_value(native::SDL_GetWindowPixelFormat(self.live()) as i64) or .UNKNOWN
     }
 
     /// Create an OpenGL context for an OpenGL window, and make it current.
@@ -545,13 +558,13 @@ pub struct Window {
     /// the attributes set by `gl_set_attribute` cannot be had.
     #[main_thread]
     pub fn gl_create_context(&self) !-> GlContext {
-        let p = native::SDL_GL_CreateContext(m)
+        let p = native::SDL_GL_CreateContext(self.live())
         if p == null {
             return error("SDL_GL_CreateContext: {}", get_error())
         }
         // SDL_GL_CreateContext's context is the caller's to delete.
         return unsafe {
-            GlContext{ m: p, m_window: m_handle.clone(), m_made: generation() }
+            GlContext{ m: p, m_window: m_handle.clone(), m_made: era(.VIDEO) }
         }
     }
 
@@ -562,7 +575,7 @@ pub struct Window {
     pub fn gl_drawable_size(&self) -> (i32, i32) {
         let mut w: i32 = 0
         let mut h: i32 = 0
-        native::SDL_GL_GetDrawableSize(m, &mut w, &mut h)
+        native::SDL_GL_GetDrawableSize(self.live(), &mut w, &mut h)
         return (w, h)
     }
 
@@ -571,7 +584,7 @@ pub struct Window {
     /// The library's `SDL_GL_SwapWindow`: `void SDL_GL_SwapWindow(SDL_Window *window)`.
     #[main_thread]
     pub fn gl_swap(&self) {
-        native::SDL_GL_SwapWindow(m)
+        native::SDL_GL_SwapWindow(self.live())
     }
 
     /// Check whether the screen keyboard is shown for given window.
@@ -579,7 +592,7 @@ pub struct Window {
     /// The library's `SDL_IsScreenKeyboardShown`: `SDL_bool SDL_IsScreenKeyboardShown(SDL_Window *window)`.
     #[main_thread]
     pub fn is_screen_keyboard_shown(&self) -> bool {
-        return native::SDL_IsScreenKeyboardShown(m) == .SDL_TRUE
+        return native::SDL_IsScreenKeyboardShown(self.live()) == .SDL_TRUE
     }
 }
 
@@ -848,7 +861,10 @@ pub struct GlContext {
 
     /// SDL's own `SDL_GLContext`, for a library over SDL's C that takes one. It is good while
     /// this `GlContext` is.
+    #[main_thread]
     pub fn native(&self) -> ^mut void in self {
+        must_live(.VIDEO, m_made, "GL context")
+        // The same pointer as another type.
         return unsafe {
             m as ^mut void
         }
@@ -860,7 +876,8 @@ pub struct GlContext {
     /// Current on this thread, drawing to `window`.
     #[main_thread]
     pub fn make_current(&self, window: &Window) !-> void {
-        if native::SDL_GL_MakeCurrent(window.m, m) != 0 {
+        must_live(.VIDEO, m_made, "GL context")
+        if native::SDL_GL_MakeCurrent(window.live(), m) != 0 {
             return error("SDL_GL_MakeCurrent: {}", get_error())
         }
     }
@@ -872,7 +889,7 @@ impl Drop for GlContext {
     /// The library's `SDL_GL_DeleteContext`: `void SDL_GL_DeleteContext(void *context)`.
     #[main_thread]
     fn drop(&mut self) {
-        if alive(m_made) {
+        if alive(.VIDEO, m_made) {
             native::SDL_GL_DeleteContext(m)
         }
     }

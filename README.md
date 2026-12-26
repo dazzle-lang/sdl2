@@ -69,7 +69,10 @@ reviewed since, against SDL 2.32's source, and is safe to call. Nothing is left 
   and `AudioStream`. What SDL destroys with something else is kept alive by it: a `Texture`
   keeps its renderer, and a `Renderer` and a `GlContext` keep their window, so they may be
   dropped in any order. `sdl::quit` and `sdl::quit_sub_system` destroy every window and
-  device SDL has, so a handle made before either and dropped after leaves it to SDL.
+  device SDL has. A handle made before may be dropped after, which does nothing; any other use
+  of it stops the program with a message that says so, also once SDL is started again. A
+  `Surface`, a `Wav` and an `AudioStream` are the program's memory, and work on. Neither may
+  be called while a texture is locked.
 - **What can fail returns an error, and SDL's message with it**:
   `sdl::Window::create(…) or panic!("{}", sdl::get_error())`, `sdl::init(…)`,
   `texture.update(…)`. What draws returns nothing: SDL fails it only for a renderer or
@@ -125,9 +128,18 @@ bound either: a program draws with the renderer or OpenGL.
 
 `dz test` runs the tests, which need no screen, sound card or controller: rectangles,
 surfaces, a software renderer on SDL's `dummy` video driver, sound converted and loaded
-from memory, and every enum held to SDL's value. To change the enums, edit
-`tools/gen_enums.py` and run it with SDL's headers, which `dz build` installs under
-`build/cmake/`:
+from memory, and every enum held to SDL's value.
+
+[`misuse/`](misuse) holds what the binding is to stop: programs `dz check` must refuse, each
+with the error it is refused with, and programs that must end with a panic that says why, or
+end well.
+
+```sh
+python3 misuse/run.py path/to/dz
+```
+
+To change the enums, edit `tools/gen_enums.py` and run it with SDL's headers, which `dz build`
+installs under `build/cmake/`:
 
 ```sh
 python3 tools/gen_enums.py build/cmake/sdl2/Debug/install/include/SDL2

@@ -1,0 +1,18 @@
+// panic: sdl: this renderer was destroyed when SDL was shut down
+#[main_thread]
+fn run() !-> void {
+    sdl::set_hint("SDL_VIDEODRIVER", "dummy")
+    sdl::set_hint("SDL_AUDIODRIVER", "dummy")
+    sdl::init(.{ .VIDEO }) or return
+    let w = sdl::Window::create("a", 0, 0, 64, 48, .{ .HIDDEN }) or return
+    let r = sdl::Renderer::create(&w, .{ .SOFTWARE }) or return
+    sdl::quit()
+    r.clear()
+    r.present()
+}
+
+fn main() {
+    run() or { e ->
+        println!("error: {}", e.message)
+    }
+}

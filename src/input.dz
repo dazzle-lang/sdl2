@@ -246,7 +246,7 @@ pub fn mouse_focus() -> u32? {
 /// The library's `SDL_WarpMouseInWindow`: `void SDL_WarpMouseInWindow(SDL_Window *window, int x, int y)`.
 #[main_thread]
 pub fn warp_mouse_in_window(window: &Window, x: i32, y: i32) {
-    native::SDL_WarpMouseInWindow(window.m, x, y)
+    native::SDL_WarpMouseInWindow(window.live(), x, y)
 }
 
 /// Move the mouse to the given position in global screen space.
@@ -342,6 +342,7 @@ pub struct Cursor {
     /// Shown, until another is, or until it is freed.
     #[main_thread]
     pub fn set(&self) {
+        must_live(.VIDEO, m_made, "cursor")
         // SDL keeps the cursor it shows, and `SDL_FreeCursor` shows the default in its place
         // before it frees it: nothing reaches it after.
         unsafe {
@@ -356,7 +357,7 @@ impl Drop for Cursor {
     /// The library's `SDL_FreeCursor`: `void SDL_FreeCursor(SDL_Cursor *cursor)`.
     #[main_thread]
     fn drop(&mut self) {
-        if alive(m_made) {
+        if alive(.VIDEO, m_made) {
             native::SDL_FreeCursor(m)
         }
     }
@@ -369,7 +370,7 @@ fn cursor(p: ^mut native::SDL_Cursor, what: &str) !-> Cursor {
     }
     // A cursor SDL made is the caller's to free.
     return unsafe {
-        Cursor{ m: p, m_made: generation() }
+        Cursor{ m: p, m_made: era(.VIDEO) }
     }
 }
 
