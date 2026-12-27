@@ -7,6 +7,8 @@ fn run() !-> void {
     sdl::init(.{ .AUDIO }) or return
     let d = sdl::AudioDevice::open(none, false, sdl::AudioSpec{ freq: 44100, format: .S16LSB, channels: 2 }) or return
     sdl::quit()
+    // `quit` forgets the hints, and a machine without a sound card has no other driver.
+    sdl::set_hint("SDL_AUDIODRIVER", "dummy")
     sdl::init(.{ .AUDIO }) or return
     let other = sdl::AudioDevice::open(none, false, sdl::AudioSpec{ freq: 44100, format: .S16LSB, channels: 2 }) or return
     d.pause(true)
