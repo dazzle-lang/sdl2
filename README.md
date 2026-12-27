@@ -8,11 +8,11 @@ declaration.
 
 ```toml
 [dependencies]
-sdl = { git = "https://github.com/dazzle-lang/sdl2", version = "0.2.1" }
+sdl = { git = "https://github.com/dazzle-lang/sdl2", version = "0.3.0" }
 std = { open = true }
 ```
 
-It needs Dazzle 0.5 or later.
+It needs Dazzle 0.6 or later. On Dazzle 0.5, use 0.2.1.
 
 ```dz
 fn main() {
@@ -123,6 +123,18 @@ Dazzle's `std` has; its streams (`SDL_RWops`), which the binding opens and close
 `load_bmp` and `Wav::load`; force feedback (`SDL_haptic.h`), a phone's sensors, raw HID
 devices, shaped windows, Metal views, and SDL 1's audio functions. A window's surface is not
 bound either: a program draws with the renderer or OpenGL.
+
+## What 0.3.0 changed
+
+- **A handle used after SDL is stopped panics.** `quit` and `quit_sub_system` free what SDL
+  owns, and a texture, a window, a renderer, a joystick, a controller or an audio device used
+  after them, or after SDL was started again, handed SDL what it had freed.
+- **Pixels are checked by the row, and a lock by its rectangle**: `Texture::update`,
+  `Texture::lock`, `Renderer::read_pixels` and `Surface::from_pixels` panic where SDL would
+  have read or written past the slice or the texture.
+- **A `RawEvent` is moved, not copied**, and frees SDL's text once, when it is dropped.
+- **Names that were no value are gone**: `PixelFormat`'s `SDL_PACKEDLAYOUT_…`,
+  `PowerLevel::MAX` and `ControllerType::MAX`.
 
 ## Working on it
 
