@@ -13,7 +13,7 @@ fn run() !-> void {
     l.pixels[0] = 1
 }
 
-fn main() {
+on start() {
     run() or { e ->
         println!("error: {}", e.message)
     }

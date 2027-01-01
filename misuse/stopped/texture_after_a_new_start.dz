@@ -12,7 +12,7 @@ fn run() !-> void {
     t.set_alpha_mod(1) or return
 }
 
-fn main() {
+on start() {
     run() or { e ->
         println!("error: {}", e.message)
     }

@@ -11,7 +11,7 @@ fn run() !-> void {
     println!("{}", w.title())
 }
 
-fn main() {
+on start() {
     run() or { e ->
         println!("error: {}", e.message)
     }

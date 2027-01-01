@@ -9,7 +9,7 @@ fn run() !-> void {
     w.set_title("still here?")
 }
 
-fn main() {
+on start() {
     run() or { e ->
         println!("error: {}", e.message)
     }

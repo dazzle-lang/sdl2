@@ -8,42 +8,56 @@ declaration.
 
 ```toml
 [dependencies]
-sdl = { git = "https://github.com/dazzle-lang/sdl2", version = "0.3.0" }
+sdl = { git = "https://github.com/dazzle-lang/sdl2", version = "0.4.0" }
 std = { open = true }
 ```
 
-It needs Dazzle 0.6 or later. On Dazzle 0.5, use 0.2.1.
+It needs Dazzle 0.7, which until its release is a `dz` built from Dazzle's `master`. On
+Dazzle 0.6, use `version = "0.3.0"`; on 0.5, 0.2.1.
 
 ```dz
-fn main() {
-    sdl::init(.{ .VIDEO }) or panic!("{}", sdl::get_error())
-    defer sdl::quit()
-    let at = sdl::WINDOWPOS_CENTERED
-    let window = sdl::Window::create("Dazzle + SDL", at, at, 640, 360, .{}) or panic!("{}", sdl::get_error())
-    let renderer = sdl::Renderer::create(&window, .{ .PRESENTVSYNC }) or panic!("{}", sdl::get_error())
+struct Game {
+    pub window:   sdl::Window
+    pub renderer: sdl::Renderer
+}
 
-    let mut running = true
-    while running {
-        loop {
-            let e = sdl::poll_event() or break
-            switch e {
-                case QuitEvent {
-                    running = false
-                }
-                case KeyboardEvent(k) {
-                    if k.down && k.key == sdl::Keycode::ESCAPE {
-                        running = false
-                    }
-                }
-                default {}
-            }
-        }
-        renderer.set_draw_color(sdl::Color{ r: 30, g: 30, b: 40 })
-        renderer.clear()
-        renderer.set_draw_color(sdl::Color{ r: 220, g: 80, b: 60 })
-        renderer.fill_rect(sdl::FRect{ x: 300, y: 160, w: 40, h: 40 })
-        renderer.present()
+impl Drop for Game {
+    #[main_thread]
+    fn drop(&mut self) {
+        sdl::quit()
     }
+}
+
+on start() !-> Game {
+    sdl::init(.{ .VIDEO }) or return
+    let at = sdl::WINDOWPOS_CENTERED
+    let window = sdl::Window::create("Dazzle + SDL", at, at, 640, 360, .{}) or return
+    let renderer = sdl::Renderer::create(&window, .{ .PRESENTVSYNC }) or return
+    return Game{ window: window, renderer: renderer }
+}
+
+on tick(game: &mut Game) -> Flow {
+    loop {
+        let e = sdl::poll_event() or break
+        switch e {
+            case QuitEvent {
+                return .Stop
+            }
+            case KeyboardEvent(k) {
+                if k.down && k.key == sdl::Keycode::ESCAPE {
+                    return .Stop
+                }
+            }
+            default {}
+        }
+    }
+    let renderer = &game.renderer
+    renderer.set_draw_color(sdl::Color{ r: 30, g: 30, b: 40 })
+    renderer.clear()
+    renderer.set_draw_color(sdl::Color{ r: 220, g: 80, b: 60 })
+    renderer.fill_rect(sdl::FRect{ x: 300, y: 160, w: 40, h: 40 })
+    renderer.present()
+    return .Continue
 }
 ```
 
@@ -123,6 +137,11 @@ Dazzle's `std` has; its streams (`SDL_RWops`), which the binding opens and close
 `load_bmp` and `Wav::load`; force feedback (`SDL_haptic.h`), a phone's sensors, raw HID
 devices, shaped windows, Metal views, and SDL 1's audio functions. A window's surface is not
 bound either: a program draws with the renderer or OpenGL.
+
+## What 0.4.0 changed
+
+It is 0.3.0 for Dazzle 0.7, where a program starts at `on start` and its frames are `on tick`:
+the example and the program above are written so. The binding itself is unchanged.
 
 ## What 0.3.0 changed
 
